@@ -118,11 +118,12 @@ footer{text-align:center;color:#718586;padding:20px;font-size:13px}
 <button class="full">Kirish</button>
 </form>
 </section>
+<section id="mfaLogin" class="card login" hidden></section>
 <p id="message" role="status"></p>
 <section id="dashboard" hidden>
 <div class="line">
 <h3 id="welcome"></h3>
-<button id="refresh" class="small secondary" type="button">Yangilash</button>
+<div><button id="adminMfa" class="small secondary" type="button" hidden>2FA himoyasi</button> <button id="refresh" class="small secondary" type="button">Yangilash</button></div>
 </div>
 <p id="refreshStatus" class="muted" role="status" aria-live="polite" style="margin:0 0 10px;text-align:right"></p>
 <div class="grid" style="margin-bottom:12px"><button id="debtTab" type="button" aria-pressed="true">Qarzdorlik</button><button id="expenseTab" type="button" aria-pressed="false">Xarajatlar</button></div>
@@ -235,6 +236,52 @@ async function read(table,columns){
  if(data.length<500)return result;
  }
 }
+function mfaCodeForm(box,verify){
+ const f=document.createElement("form"),label=node("label","Authenticator dasturidagi 6 xonali kod"),input=document.createElement("input"),submit=node("button","Tasdiqlash","green full"),status=node("p","","red");
+ input.type="text";input.inputMode="numeric";input.autocomplete="one-time-code";input.pattern="[0-9]{6}";input.maxLength=6;input.required=true;input.placeholder="000000";label.append(input);submit.type="submit";f.append(label,submit,status);box.append(f);
+ f.onsubmit=async e=>{e.preventDefault();if(submit.disabled)return;const code=input.value.trim();if(!/^\d{6}$/.test(code)){status.textContent="6 xonali kodni kiriting.";return;}submit.disabled=true;status.textContent="";try{await verify(code);input.value="";}catch(err){input.value="";status.textContent="Tasdiqlash amalga oshmadi. Authenticator dagi yangi kod bilan qayta urinib ko‘ring."; }finally{submit.disabled=false;}};
+}
+async function mfaVerify(factorId,code){
+ const {data,error}=await db.auth.mfa.challengeAndVerify({factorId,code});if(error)throw error;
+ const assurance=await db.auth.mfa.getAuthenticatorAssuranceLevel();
+ if(assurance.error||assurance.data.currentLevel!=="aal2")throw Error("2FA tasdiqlanmadi");
+ return data;
+}
+async function mfaGate(user){
+ const a=await db.auth.mfa.getAuthenticatorAssuranceLevel();if(a.error)throw a.error;
+ if(a.data.currentLevel==="aal2"||a.data.nextLevel!=="aal2")return true;
+ const f=await db.auth.mfa.listFactors();if(f.error)throw f.error;
+ const factors=f.data.totp.filter(x=>x.status==="verified");
+ el("dashboard").hidden=true;el("login").hidden=true;el("logout").hidden=false;const box=el("mfaLogin");box.hidden=false;box.replaceChildren(node("h2","Ikki bosqichli kirish"),node("p","Google Authenticator dasturidagi kodni kiriting."));
+ if(!factors.length){box.append(node("p","Tasdiqlash uchun TOTP qurilmasi topilmadi. Admin bilan bog‘laning.","red"));return false;}
+ const select=document.createElement("select");for(const [i,x] of factors.entries())select.append(new Option(x.friendly_name||("Authenticator "+(i+1)),x.id));select.hidden=factors.length===1;box.append(select);
+ mfaCodeForm(box,async code=>{await mfaVerify(select.value,code);const u=await db.auth.getUser();if(u.error||!u.data.user||u.data.user.id!==user.id)throw Error("Kirish tasdiqlanmadi");await checkUser(u.data.user);});
+ return false;
+}
+async function adminMfaSettings(){
+ if(!admin())return;
+ const box=modal("Admin — 2FA himoyasi");box.append(node("p","Yuklanmoqda..."));
+ try{
+  const f=await db.auth.mfa.listFactors();if(f.error)throw f.error;
+  if(!el("modal").open)return;
+  box.replaceChildren();
+  if(f.data.totp.some(x=>x.status==="verified")){box.append(node("p","2FA ulangan. Keyingi kirishda Authenticator kodi so‘raladi."),node("p","Telefoningizni va tiklash imkoniyatini xavfsiz saqlang.","muted"));return;}
+  box.append(node("p","Google Authenticator bilan bog‘lash. QR kodni yoki maxfiy kalitni hech kimga yubormang."));
+  const start=button("QR kod yaratish",async()=>{
+   start.disabled=true;
+   try{
+    const {data,error}=await db.auth.mfa.enroll({factorType:"totp",friendlyName:"UDUM QARZ "+new Date().toISOString().slice(0,19),issuer:"UDUM QARZ"});if(error)throw error;
+    if(!el("modal").open||!start.isConnected)return;
+    box.replaceChildren(node("p","Google Authenticator → + → QR kodni skanerlash. So‘ng 6 xonali kodni kiriting."));
+    const qr=document.createElement("img");if(typeof data.totp?.qr_code==="string"&&data.totp.qr_code.startsWith("data:image/svg+xml")){qr.src=data.totp.qr_code;qr.alt="Maxfiy 2FA QR kodi";qr.style.cssText="display:block;width:220px;max-width:100%;margin:12px auto";box.append(qr);}
+    const detail=node("details",""),sum=node("summary","QR o‘qilmasa, qo‘lda ulash kaliti"),secret=node("p",data.totp.secret);secret.style.cssText="overflow-wrap:anywhere;font-family:monospace";detail.append(sum,secret);box.append(detail);
+    mfaCodeForm(box,async code=>{await mfaVerify(data.id,code);box.replaceChildren(node("h3","2FA muvaffaqiyatli ulandi"),node("p","Google Authenticator kodini saqlang. Endi chiqib, qayta kirib sinab ko‘ring."));el("adminMfa").textContent="2FA ulangan";});
+   }catch(e){if(start.isConnected){box.append(node("p","QR kod yaratilmadi. "+(e.message||"Qayta urinib ko‘ring."),"red"));start.disabled=false;}}
+  },"green full");box.append(start);
+ }catch(e){box.replaceChildren(node("p","2FA ma’lumotlarini olishda xatolik. Qayta urinib ko‘ring.","red"));}
+}
+el("adminMfa").onclick=adminMfaSettings;
+el("modal").addEventListener("close",()=>{if(el("modalTitle").textContent==="Admin — 2FA himoyasi")el("modalBody").replaceChildren();});
 async function checkUser(user){
  const {data,error}=await db.from("profiles")
  .select("full_name,role,active,branch_id")
@@ -243,7 +290,11 @@ async function checkUser(user){
  await db.auth.signOut();
  throw new Error("Kirish huquqi mavjud emas.");
  }
+ if(data.role==="admin"&&!(await mfaGate(user)))return;
+ el("mfaLogin").hidden=true;el("mfaLogin").replaceChildren();
  profile={...data,id:user.id};
+ el("adminMfa").hidden=!admin();
+ el("adminMfa").textContent="2FA himoyasi";
  if(!admin()){
  const {data:b,error:be}=await db.from("branches").select("name,active").eq("id",profile.branch_id).single();
  if(be||!b?.active){await db.auth.signOut();throw Error("Faol do'kon biriktirilmagan.");}
