@@ -46,6 +46,60 @@ footer{text-align:center;color:#718586;padding:20px;font-size:13px}
 .auditDetail{background:#f3f8f8;border-radius:10px;padding:12px;margin-top:8px;cursor:default}.auditDetail summary{cursor:pointer;font-weight:bold;color:#087f8c}.auditSection{margin-top:12px}.auditSection h4{margin:0 0 6px;color:#345b91}.auditField{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,1.5fr);gap:8px;padding:6px 0;border-bottom:1px solid #dce8e8;font-size:13px}.auditField span:last-child{white-space:pre-wrap;overflow-wrap:anywhere;text-align:right;font-weight:600}
 .payment-choice{border:0;padding:0;margin:10px 0 5px;min-width:0}.payment-choice legend{padding:0;margin-bottom:6px}.payment-choice label{position:relative;display:block;cursor:pointer}.payment-choice input{position:absolute;opacity:0;width:1px;height:1px;margin:0;padding:0}.payment-choice span{display:block;text-align:center;padding:13px 8px;border:2px solid #ccd8d8;border-radius:9px;background:#f3f8f8;font-weight:bold;color:#183638}.payment-choice input:checked+span{background:#198754;border-color:#198754;color:white}.payment-choice .click-choice input:checked+span{background:#1688dc;border-color:#1688dc}.payment-choice input:focus-visible+span{outline:3px solid #183638;outline-offset:2px}
 #debtTab{background:#087f8c;color:#fff}#expenseTab{background:#c65309;color:#fff}#debtTab,#expenseTab{font-weight:700;border:2px solid transparent;box-shadow:none}#debtTab[aria-pressed="true"],#expenseTab[aria-pressed="true"]{box-shadow:0 0 0 2px white,0 0 0 4px #52696b}#debtTab[aria-pressed="false"],#expenseTab[aria-pressed="false"]{opacity:.85}#debtTab:focus-visible,#expenseTab:focus-visible{outline:3px solid #183638;outline-offset:3px}
+
+/* Expense-only visual design */
+.udex,.udentry{background:#fff;color:#292b3c;border-radius:20px;padding:clamp(10px,2vw,22px)}
+.udex button,.udentry button{touch-action:manipulation;font-weight:600}
+.udex .exheading{text-align:center;color:#77788b;margin:0;font-size:14px}
+.udex .extotal{display:block;text-align:center;font-size:clamp(25px,4vw,36px);margin:8px 0 16px;overflow-wrap:anywhere}
+.udex .exdate{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:5px;align-items:center;margin-bottom:12px}
+.udex .exdate button,.udex .experiod button{background:#eeedfb;color:#33345b;border-radius:18px;padding:12px 5px}
+.udex .exdate button:first-child,.udex .exdate button:last-child{background:transparent;font-size:24px}
+.udex .experiod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:10px;background:#f8f7fc;border-radius:16px}
+.udex .experiod button[aria-pressed=true]{background:#dcd8fa}
+.udex .experiod input{min-width:0;padding:8px 3px;font-size:12px}
+.udex .exbranch{display:flex;align-items:center;gap:10px;font-size:13px;color:#626477}
+.udex .exbranch select{max-width:360px;min-width:0}
+.udex .extop,.udex .exmore{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.udex .exmid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:5px;align-items:center}
+.udex .exside{display:grid;gap:8px}
+.udex .excat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:transparent;color:#292b3c;min-width:0;min-height:100px;padding:6px 2px;text-align:center}
+.udex .excat:hover,.udex .excat:focus-visible{background:#f5f3fc;outline:2px solid #ddd9f1}
+.udex .exname{font-size:clamp(11px,1.8vw,15px);font-weight:500;overflow-wrap:anywhere}
+.udex .exicon{display:grid;place-items:center;width:clamp(40px,8vw,68px);aspect-ratio:1;border-radius:50%;font-size:clamp(20px,4vw,30px)}
+.udex .exsum{font-size:clamp(11px,1.8vw,15px);overflow-wrap:anywhere;max-width:100%}
+.udex .exring{width:100%;max-width:320px;aspect-ratio:1;border-radius:50%;padding:9%;display:grid;place-items:center;margin:auto;min-width:0}
+.udex .excenter{background:#fff;border-radius:50%;width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:4px;padding:5px;min-width:0}
+.udex .excenter strong{color:#d93676;font-size:clamp(14px,3vw,26px);overflow-wrap:anywhere;max-width:100%}
+.udex .excenter small{font-size:clamp(10px,1.8vw,13px);color:#727387}
+.udex .exmethods{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.udex .exmethod{background:#e6f8f3;color:#137765;border-radius:14px;text-align:center;padding:12px;overflow-wrap:anywhere}
+.udex .exmethod:last-child{background:#eaf0ff;color:#315cb0}
+.udex .exmethod strong{display:block;margin-top:5px}
+.udex .exnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:5px;background:#f4f3f9;border-radius:18px;margin:10px 0}
+.udex .exnav button{display:grid;justify-items:center;gap:4px;background:transparent;color:#34364b;padding:9px 2px;font-size:clamp(10px,1.7vw,14px);min-width:0;overflow-wrap:anywhere}
+.udex .exnav button[aria-pressed=true]{background:#e4e1fa}
+.udex .exnav span:first-child{font-size:22px}
+.udex .exadd,.udentry .exsave{background:#d93676;color:#fff;border-radius:14px;padding:15px;width:100%}
+.udex .customer{cursor:default}
+.udentry{padding:0}
+.udentry .exentrytop{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.udentry .exblock{background:#078c87;color:white;border-radius:14px;padding:10px;min-width:0;font-size:13px}
+.udentry .exblock:last-child{background:#ce3971}
+.udentry .exblock select{padding:10px 4px;color:#292b3c;font-size:14px;font-weight:600}
+.udentry .exchips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.udentry .exchips button{background:#fff4f8;color:#a52e58;border:1px solid #e8a2bb;border-radius:20px;padding:9px 12px;font-size:13px}
+.udentry .exchips button[aria-pressed=true]{background:#a92c5a;color:white}
+.udentry .examountlabel{display:block;text-align:center;color:#727387;margin-top:12px}
+.udentry .examount{font-size:clamp(24px,5vw,36px);font-weight:600;text-align:center;color:#c92c68;border:0;background:#fff6fa}
+.udentry .exstatus{min-height:20px;text-align:center;font-size:13px;color:#66687a}
+.udentry .exkeys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.udentry .exkeys button{background:#f6f5fa;color:#292b3c;border:1px solid #e5e3ef;min-height:clamp(43px,8vw,64px);padding:5px;margin:0;font-size:20px}
+.udentry .exkeys button.exop{background:#edeafb;color:#48417d}
+.udentry .exkeys button.exeq{background:#fce0ed;color:#a52e58}
+.udentry .exsave{margin-top:10px}
+@media(max-width:420px){.udex .excat{min-height:83px;gap:4px}.udex .exring{padding:8%}}
+
 </style>
 </head>
 <body>
@@ -736,32 +790,69 @@ async function expenseRows(start,end,filters={}){
  }
 }
 function expSum(rows){return rows.filter(t=>!t.cancelled).reduce((a,t)=>a+Number(t.amount),0)}
+let exView="categories",exPeriod="day",exAnchor=null,exCustom=null,exBranch="";
+function exMonth(d,n){const a=new Date(d.slice(0,7)+"-01T00:00:00Z");a.setUTCMonth(a.getUTCMonth()+n);return a.toISOString().slice(0,10);}
+function exRange(p,d,custom){d=d||reportDate();if(p==="all")return [null,null];if(p==="custom")return custom||[d,d];if(p==="week"){const s=shiftDay(d,-((new Date(d+"T00:00:00Z").getUTCDay()+6)%7));return [s,shiftDay(s,6)];}if(p==="month"){const s=d.slice(0,7)+"-01";return [s,shiftDay(exMonth(s,1),-1)];}if(p==="year")return [d.slice(0,4)+"-01-01",d.slice(0,4)+"-12-31"];return [d,d];}
+function exStep(n){const d=exAnchor||reportDate();if(["all","custom"].includes(exPeriod))return;exAnchor=exPeriod==="month"?exMonth(d,n):exPeriod==="year"?exMonth(d,12*n):shiftDay(d,n*(exPeriod==="week"?7:1));loadExpenses();}
+function exLabel(a,b){if(!a)return "Barcha davr";const fmt=d=>d.split("-").reverse().join(".");return a===b?fmt(a):fmt(a)+" — "+fmt(b);}
+const exStyles=[["#d78314","#fff1d9","🚚"],["#3f66c6","#e4edff","👥"],["#d64178","#fce2ec","✦"],["#7655cb","#ede5ff","✂"],["#8b6045","#f3eae2","▣"],["#168da0","#dff6f8","◉"],["#278b50","#e4f5e7","＋"]];
+function exStyle(c,i){const n=c.name.toLowerCase();return exStyles[n.includes("transport")?0:n.includes("tikuvchi")?3:n.includes("oylik")?1:n.includes("qovuvchi")?2:n.includes("tovar")?4:n.includes("paxta")?5:n.includes("ortiqcha")?6:i%7];}
 async function loadExpenses(){
- const panel=el("expensePanel"),v=++expenseGeneration;
- panel.replaceChildren(node("p","Yuklanmoqda...","muted"));
+ const panel=el("expensePanel"),v=++expenseGeneration;panel.replaceChildren(node("p","Yuklanmoqda...","muted"));
  try{
- const t=reportDate(),w=shiftDay(t,-((new Date(t+"T00:00:00Z").getUTCDay()+6)%7)),m=t.slice(0,7)+"-01";
- const [rows,ps,bs]=await Promise.all([expenseRows(w<m?w:m,t,admin()?{}:{employee_id:profile.id}),read("profiles","id,full_name"),read("branches","id,name")]);
+ const [a,b]=exRange(exPeriod,exAnchor,exCustom);
+ const [[cats],ps,bs]=await Promise.all([expenseCatalog(),read("profiles","id,full_name"),read("branches","id,name")]);
  if(v!==expenseGeneration)return false;
+ if(!admin()||!bs.some(x=>x.id===exBranch))exBranch="";
+ const rows=await expenseRows(a,b,admin()?{branch_id:exBranch}:{employee_id:profile.id});
+ if(v!==expenseGeneration||panel.hidden)return false;
  const pm=new Map(ps.map(x=>[x.id,x.full_name])),bm=new Map(bs.map(x=>[x.id,x.name]));
- const today=rows.filter(x=>reportDate(new Date(x.created_at))===t);
- const stats=node("div","","grid");stats.append(expenseStat("Bugungi xarajat",money(expSum(today))),expenseStat("Shu hafta",money(expSum(rows.filter(x=>reportDate(new Date(x.created_at))>=w)))),expenseStat("Shu oy",money(expSum(rows.filter(x=>reportDate(new Date(x.created_at))>=m)))),expenseStat("Bugungi faol operatsiyalar",today.filter(x=>!x.cancelled).length));
- const actions=node("div","","grid actions");actions.append(button("+ Yangi xarajat",newExpense),button("Hisobotlar",expenseReport,"green"),button("Kategoriyalar",manageExpenseCatalog,"secondary"),button("Amallar tarixi",()=>showAudit("expense"),"secondary"));
- const card=node("div","","card");card.append(node("h3","So‘nggi xarajatlar"));if(!rows.length)card.append(node("p","Xarajatlar mavjud emas.","muted"));
- for(const x of rows.slice(0,30)){const row=node("div","","customer");row.append(node("b",x.category_name+(x.subcategory_name?" / "+x.subcategory_name:"")),node("p",money(x.amount)+" · "+expenseMethod(x.payment_method),"money"),node("small",(bm.get(x.branch_id)||"Do‘kon")+" | "+(pm.get(x.employee_id)||"Xodim")+" | "+expDate(x.created_at)));if(x.comment)row.append(node("p",x.comment));if(x.cancelled)row.append(node("p","Bekor qilingan: "+(x.cancel_reason||""),"muted"));else if(admin()||(x.employee_id===profile.id&&reportDate(new Date(x.created_at))===t))row.append(button("Bekor qilish",()=>cancelExpenseUI(x),"small secondary"));card.append(row);}
- panel.replaceChildren(stats,actions,card);el("refreshStatus").textContent="Oxirgi yangilanish: "+expDate(new Date());return true;
- }catch(e){if(v===expenseGeneration)panel.replaceChildren(node("p",e.message||String(e),"red"));return false;}
+ const active=rows.filter(x=>!x.cancelled),total=expSum(active),cash=expSum(active.filter(x=>x.payment_method==="cash")),click=expSum(active.filter(x=>x.payment_method==="click"));
+ const amounts=new Map();for(const x of active)amounts.set(x.category_id,(amounts.get(x.category_id)||0)+Number(x.amount));
+ const visible=cats.filter(c=>c.active||amounts.has(c.id));for(const x of active)if(!visible.some(c=>c.id===x.category_id))visible.push({id:x.category_id,name:x.category_name,active:false});
+ const root=node("div","","udex");root.append(node("p",admin()?"Tanlangan davrdagi xarajatlar":"Mening xarajatlarim","exheading"),node("strong",money(total),"extotal"));
+ const date=node("div","","exdate"),prev=button("‹",()=>exStep(-1)),next=button("›",()=>exStep(1)),period=node("div","","experiod"),toggle=button("▦ "+exLabel(a,b)+" ▾",()=>{period.hidden=!period.hidden;toggle.setAttribute("aria-expanded",String(!period.hidden));});
+ prev.disabled=next.disabled=["all","custom"].includes(exPeriod);prev.setAttribute("aria-label","Oldingi davr");next.setAttribute("aria-label","Keyingi davr");toggle.setAttribute("aria-expanded","false");date.append(prev,toggle,next);root.append(date);period.hidden=true;
+ for(const [id,label] of [["day","Bugun"],["week","Hafta"],["month","Oy"],["year","Yil"],["all","Barchasi"]]){const k=button(label,()=>{exPeriod=id;exAnchor=reportDate();exCustom=null;loadExpenses();});k.setAttribute("aria-pressed",String(exPeriod===id));period.append(k);}
+ const cd=node("div","","grid");cd.style.gridColumn="1 / -1";cd.hidden=true;period.append(button("Oraliq",()=>{cd.hidden=!cd.hidden;}));
+ const from=document.createElement("input"),to=document.createElement("input");from.type=to.type="date";from.value=a||reportDate();to.value=b||reportDate();const fl=node("label","Boshlanish"),tl=node("label","Tugash");fl.append(from);tl.append(to);cd.append(fl,tl,button("Qo‘llash",()=>{if(!from.value||!to.value||from.value>to.value)return alert("Sanalarni tekshiring");exPeriod="custom";exCustom=[from.value,to.value];loadExpenses();}));period.append(cd);root.append(period);
+ if(admin()){const f=node("label","Do‘kon:","exbranch"),s=document.createElement("select");s.append(new Option("Barcha do‘konlar",""));for(const x of bs)s.append(new Option(x.name,x.id));s.value=exBranch;s.onchange=()=>{exBranch=s.value;loadExpenses();};f.append(s);root.append(f);}
+ const body=node("div",""),nav=node("div","","exnav");
+ function catTile(c,i){const [fg,bg,ic]=exStyle(c,i),n=amounts.get(c.id)||0;const k=button("",()=>{if(c.active)newExpense(c.id,exBranch);else{exView="operations";render(c.id);}},"excat");k.setAttribute("aria-label",c.name+" — "+money(n)+(c.active?", xarajat kiritish":", tarix"));const icon=node("span",ic,"exicon");icon.style.color=fg;icon.style.background=bg;icon.setAttribute("aria-hidden","true");const sum=node("strong",money(n),"exsum");sum.style.color=n?fg:"#737587";k.append(node("span",c.name+(c.active?"":" (arxiv)"),"exname"),icon,sum);return k;}
+ function render(categoryId=""){
+ body.replaceChildren();for(const k of nav.children)k.setAttribute("aria-pressed",String(k.dataset.view===exView));
+ if(exView==="operations"){const list=node("div","");list.append(node("h3",categoryId?(cats.find(c=>c.id===categoryId)?.name||"Kategoriya")+" — amallar":"Operatsiyalar"));const selected=categoryId?rows.filter(x=>x.category_id===categoryId):rows;if(!selected.length)list.append(node("p","Xarajatlar mavjud emas.","muted"));let shown=0;const more=button("Yana ko‘rsatish",()=>page(),"secondary full");
+ function page(){more.remove();for(const x of selected.slice(shown,shown+50)){const row=node("div","","customer");row.append(node("b",x.category_name+(x.subcategory_name?" / "+x.subcategory_name:"")),node("p",money(x.amount)+" · "+expenseMethod(x.payment_method),"money"),node("small",(bm.get(x.branch_id)||"Do‘kon")+" | "+(pm.get(x.employee_id)||"Xodim")+" | "+expDate(x.created_at)));if(x.comment)row.append(node("p",x.comment));if(x.cancelled)row.append(node("p","Bekor qilingan: "+(x.cancel_reason||""),"muted"));else if(admin()||(x.employee_id===profile.id&&reportDate(new Date(x.created_at))===reportDate()))row.append(button("Bekor qilish",()=>cancelExpenseUI(x),"small secondary"));list.append(row);}shown+=50;if(shown<selected.length)list.append(more);}
+ page();body.append(list);return;}
+ const top=node("div","","extop"),mid=node("div","","exmid"),left=node("div","","exside"),right=node("div","","exside"),more=node("div","","exmore");visible.slice(0,3).forEach((c,i)=>top.append(catTile(c,i)));visible.slice(3,5).forEach((c,i)=>left.append(catTile(c,i+3)));visible.slice(5,7).forEach((c,i)=>right.append(catTile(c,i+5)));visible.slice(7).forEach((c,i)=>more.append(catTile(c,i+7)));
+ const ring=node("div","","exring");let pos=0;const segments=[];visible.forEach((c,i)=>{const n=amounts.get(c.id)||0;if(n>0&&total>0){const end=Math.min(100,pos+100*n/total);segments.push(exStyle(c,i)[0]+" "+pos+"% "+end+"%");pos=end;}});ring.style.background=segments.length?"conic-gradient("+segments.join(",")+")":"#eeedf4";ring.setAttribute("role","img");ring.setAttribute("aria-label","Jami xarajat "+money(total));const center=node("div","","excenter");center.append(node("small","Xarajatlar"),node("strong",money(total)),node("small",active.length+" ta amal"));ring.append(center);mid.append(left,ring,right);body.append(top,mid,more);
+ const methods=node("div","","exmethods");for(const [name,amount] of [["Naqd",cash],["CLICK",click]]){const d=node("div",name,"exmethod");d.append(node("strong",money(amount)));methods.append(d);}body.append(methods);
+ }
+ for(const [key,label,ic,fn] of [["categories","Kategoriyalar","◉",()=>{exView="categories";render();}],["operations","Operatsiyalar","▤",()=>{exView="operations";render();}],["report","Hisobot","▥",expenseReport],["settings","Sozlamalar","⚙",manageExpenseCatalog]]){const k=button("",fn);k.dataset.view=key;k.append(node("span",ic),node("span",label));nav.append(k);}
+ root.append(body,button("+ Yangi xarajat",()=>newExpense(null,exBranch),"exadd"),nav,button("Amallar tarixi",()=>showAudit("expense"),"small secondary full"));panel.replaceChildren(root);render();el("refreshStatus").textContent="Oxirgi yangilanish: "+expDate(new Date());return true;
+ }catch(e){if(v===expenseGeneration)panel.replaceChildren(node("p",e.message||String(e),"red"),button("Qayta urinish",loadExpenses,"secondary full"));return false;}
 }
 el("debtTab").onclick=()=>{expenseGeneration++;el("debtPanel").hidden=false;el("expensePanel").hidden=true;el("debtTab").setAttribute("aria-pressed","true");el("expenseTab").setAttribute("aria-pressed","false");load();};
 el("expenseTab").onclick=()=>{el("debtPanel").hidden=true;el("expensePanel").hidden=false;el("debtTab").setAttribute("aria-pressed","false");el("expenseTab").setAttribute("aria-pressed","true");loadExpenses();};
-async function newExpense(){
- const box=modal("Yangi xarajat"),root=node("div","Yuklanmoqda...");box.append(root);
+function exCalculate(a,op,b){if(op==="+")return a+b;if(op==="−")return a-b;if(op==="×")return a*b;if(op==="÷"){if(b===0)throw Error("Nolga bo‘lib bo‘lmaydi");return a/b;}return b;}
+async function newExpense(categoryId=null,branchId=""){
+ const box=modal("Yangi xarajat"),root=node("div","Yuklanmoqda...","udentry");box.append(root);
  try{const [cats,subs]=await expenseCatalog();if(!root.isConnected)return;
- const f=document.createElement("form");f.innerHTML='<label>Do‘kon</label><select name="branch" required></select><label>Kategoriya</label><select name="category" required></select><div id="expSub"><label>Podkategoriya</label><select name="subcategory"></select></div><label>Summa (so‘m)</label><input name="amount" type="number" min="1" step="1" required><label>Kommentariya</label><textarea name="comment" maxlength="4000"></textarea><fieldset class="payment-choice"><legend>To‘lov usuli</legend><div class="grid"><label class="cash-choice"><input type="radio" name="method" value="cash" required><span>Naqd</span></label><label class="click-choice"><input type="radio" name="method" value="click" required><span>CLICK</span></label></div></fieldset><button class="full">Saqlash</button>';
- const e=f.elements;if(admin()){e.branch.append(new Option("Tanlang",""));for(const b of branches)e.branch.append(new Option(b.name,b.id));}else{e.branch.append(new Option(profile.branchName,profile.branch_id));e.branch.disabled=true;}
- e.category.append(new Option("Tanlang",""));for(const c of cats.filter(x=>x.active))e.category.append(new Option(c.name,c.id));
- const sync=()=>{const a=subs.filter(x=>x.active&&x.category_id===e.category.value);e.subcategory.replaceChildren(new Option("Tanlang",""));for(const s of a)e.subcategory.append(new Option(s.name,s.id));f.querySelector("#expSub").hidden=!a.length;e.subcategory.required=!!a.length;};e.category.onchange=sync;sync();root.replaceChildren(f);
- f.onsubmit=async ev=>{ev.preventDefault();const btn=f.querySelector("button");btn.disabled=true;try{const a=Number(e.amount.value);if(!Number.isSafeInteger(a)||a<=0)throw Error("Summani tekshiring");await rpc("add_expense",{p_branch_id:admin()?e.branch.value:null,p_category_id:e.category.value,p_subcategory_id:e.subcategory.value||null,p_amount:a,p_payment_method:e.method.value,p_comment:e.comment.value||null});el("modal").close();await loadExpenses();}catch(err){el("modalMessage").textContent=err.message;}finally{btn.disabled=false;}};
+ const f=document.createElement("form");f.innerHTML='<label>Do‘kon</label><select name="branch" required></select><div class="exentrytop"><label class="exblock">To‘lov usuli<select name="method" required><option value="">Tanlang</option><option value="cash">Naqd</option><option value="click">CLICK</option></select></label><label class="exblock">Kategoriya<select name="category" required></select></label></div><div class="exchips" aria-label="Podkategoriyalar"></div><label class="examountlabel" for="exAmount">Xarajat · UZS</label><input id="exAmount" class="examount" name="amount" inputmode="numeric" type="text" autocomplete="off" placeholder="0" required><div class="exstatus" aria-live="polite"></div><textarea name="comment" maxlength="4000" placeholder="Izoh..."></textarea><div class="exkeys"></div><button type="submit" class="exsave">✓ Saqlash</button>';
+ const e=f.elements,save=f.querySelector(".exsave"),chips=f.querySelector(".exchips"),status=f.querySelector(".exstatus");
+ if(admin()){e.branch.append(new Option("Tanlang",""));for(const b of branches)e.branch.append(new Option(b.name,b.id));if(branchId)e.branch.value=branchId;}else{e.branch.append(new Option(profile.branchName,profile.branch_id));e.branch.disabled=true;}
+ e.category.append(new Option("Tanlang",""));for(const c of cats.filter(x=>x.active))e.category.append(new Option(c.name,c.id));if(categoryId)e.category.value=categoryId;
+ let chosen="",subRequired=false;
+ function sync(){const options=subs.filter(x=>x.active&&x.category_id===e.category.value);chosen="";subRequired=options.length>0;chips.replaceChildren();chips.hidden=!subRequired;for(const s of options){const k=button(s.name,()=>{chosen=s.id;for(const b of chips.children)b.setAttribute("aria-pressed",String(b===k));});k.setAttribute("aria-pressed","false");chips.append(k);}}
+ e.category.onchange=sync;sync();
+ let held=null,op=null,fresh=false;const current=()=>Number(e.amount.value||0);
+ function reset(){held=null;op=null;fresh=false;status.textContent="";}
+ function calculate(){if(op!==null){if(fresh)throw Error("Ikkinchi sonni kiriting");const x=exCalculate(held,op,current());if(!Number.isFinite(x)||Math.abs(x)>Number.MAX_SAFE_INTEGER)throw Error("Summa juda katta");e.amount.value=String(x);reset();}}
+ e.amount.oninput=()=>{e.amount.value=e.amount.value.replace(/[^0-9]/g,"").slice(0,15);fresh=false;};
+ function key(k){try{if(k==="C"){e.amount.value="";reset();return;}if(k==="⌫"){e.amount.value=fresh?"":e.amount.value.slice(0,-1);fresh=false;return;}if(k==="="){calculate();return;}if(["+","−","×","÷"].includes(k)){if(op!==null&&!fresh)calculate();held=current();op=k;fresh=true;status.textContent=String(held)+" "+op;return;}if(fresh||!/^\d*$/.test(e.amount.value)){e.amount.value="";fresh=false;}const digits=(e.amount.value+k).replace(/^0+(?=\d)/,"");if(/^\d{1,15}$/.test(digits))e.amount.value=digits;}catch(err){status.textContent=err.message;}}
+ const keys=f.querySelector(".exkeys");for(const k of ["÷","7","8","9","⌫","×","4","5","6","C","−","1","2","3","=","+","00","0","000","="])keys.append(button(k,()=>key(k),["+","−","×","÷"].includes(k)?"exop":k==="="?"exeq":""));
+ root.replaceChildren(f);
+ f.onsubmit=async ev=>{ev.preventDefault();if(save.disabled)return;save.disabled=true;el("modalMessage").textContent="";try{calculate();const a=current();if(!Number.isSafeInteger(a)||a<=0)throw Error("Musbat butun summani kiriting");if(subRequired&&!chosen)throw Error("Podkategoriyani tanlang");if(admin()&&!e.branch.value)throw Error("Do‘konni tanlang");if(!e.category.value||!["cash","click"].includes(e.method.value))throw Error("Kategoriya va to‘lov usulini tanlang");await rpc("add_expense",{p_branch_id:admin()?e.branch.value:null,p_category_id:e.category.value,p_subcategory_id:chosen||null,p_amount:a,p_payment_method:e.method.value,p_comment:e.comment.value||null});el("modal").close();exAnchor=reportDate();exCustom=null;exPeriod="day";await loadExpenses();}catch(err){el("modalMessage").textContent=err.message||String(err);}finally{save.disabled=false;}};
  }catch(e){root.textContent=e.message;}
 }
 async function cancelExpenseUI(x){const reason=prompt("Bekor qilish sababini kiriting");if(!reason?.trim()||!confirm("Xarajat bekor qilinsinmi?"))return;try{await rpc("cancel_expense",{p_id:x.id,p_reason:reason.trim()});await loadExpenses();}catch(e){alert(e.message);}}
