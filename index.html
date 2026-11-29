@@ -302,7 +302,8 @@ async function checkUser(user){
  profile.branchName=b.name;
  }
  el("welcome").textContent=data.full_name+(admin()?" · Admin":" · "+profile.branchName);
- for(const id of ["showBranches","archiveList","showEmployees"])el(id).hidden=!admin();
+ for(const id of ["showBranches","showEmployees"])el(id).hidden=!admin();
+ el("archiveList").hidden=false;
  el("showReports").textContent="Hisobotlar";
  el("showAudit").style.gridColumn=admin()?"":"1 / -1";
  el("showReports").onclick=admin()?reportMenu:dailyReport;
@@ -456,8 +457,8 @@ async function showCustomer(id){
  button("+ Qarz",()=>transaction(c,"debt")),
  button("+ To'lov",()=>transaction(c,"payment"),"green")
  );
- if(admin()&&c.archived){
- actions.append(button("Arxivdan qaytarish",()=>changeArchive(c,false),"green"));
+ if(c.archived){
+ if(admin())actions.append(button("Arxivdan qaytarish",()=>changeArchive(c,false),"green"));
  box.append(node("p","Arxivlangan mijoz","muted"));
  }else if(!c.archived){
  if(admin())actions.append(button("Tahrirlash",()=>editCustomer(c),"secondary"));
@@ -662,6 +663,7 @@ async function editCustomer(c){
  }catch(e){loading.textContent=e.message;}
 }
 async function changeArchive(c,archived){
+ if(!archived&&!admin())return;
  if(archived&&Number(c.balance)!==0)return;
  if(!confirm(c.full_name+ (archived?" — arxivlashni tasdiqlaysizmi?":" — arxivdan qaytarilsinmi?")))return;
  const buttons=[...el("modalBody").querySelectorAll("button")];
