@@ -249,7 +249,7 @@ async function mfaVerify(factorId,code){
 }
 async function mfaGate(user){
  const a=await db.auth.mfa.getAuthenticatorAssuranceLevel();if(a.error)throw a.error;
- if(a.data.currentLevel==="aal2"||a.data.nextLevel!=="aal2")return true;
+ if(a.data.currentLevel==="aal2")return true;
  const f=await db.auth.mfa.listFactors();if(f.error)throw f.error;
  const factors=f.data.totp.filter(x=>x.status==="verified");
  el("dashboard").hidden=true;el("login").hidden=true;el("logout").hidden=false;const box=el("mfaLogin");box.hidden=false;box.replaceChildren(node("h2","Ikki bosqichli kirish"),node("p","Google Authenticator dasturidagi kodni kiriting."));
@@ -259,7 +259,7 @@ async function mfaGate(user){
  return false;
 }
 async function adminMfaSettings(){
- if(!admin())return;
+ if(!admin()||!requiresMfa(profile.id))return;
  const box=modal("Admin — 2FA himoyasi");box.append(node("p","Yuklanmoqda..."));
  try{
   const f=await db.auth.mfa.listFactors();if(f.error)throw f.error;
@@ -282,7 +282,9 @@ async function adminMfaSettings(){
 }
 el("adminMfa").onclick=adminMfaSettings;
 el("modal").addEventListener("close",()=>{if(el("modalTitle").textContent==="Admin — 2FA himoyasi")el("modalBody").replaceChildren();});
+const requiresMfa=id=>id==="b60757dd-ec80-429b-bd38-18d7be5de542";
 async function checkUser(user){
+ if(requiresMfa(user.id)&&!(await mfaGate(user)))return;
  const {data,error}=await db.from("profiles")
  .select("full_name,role,active,branch_id")
  .eq("id",user.id).single();
@@ -290,10 +292,9 @@ async function checkUser(user){
  await db.auth.signOut();
  throw new Error("Kirish huquqi mavjud emas.");
  }
- if(data.role==="admin"&&!(await mfaGate(user)))return;
  el("mfaLogin").hidden=true;el("mfaLogin").replaceChildren();
  profile={...data,id:user.id};
- el("adminMfa").hidden=!admin();
+ el("adminMfa").hidden=!requiresMfa(user.id);
  el("adminMfa").textContent="2FA himoyasi";
  if(!admin()){
  const {data:b,error:be}=await db.from("branches").select("name,active").eq("id",profile.branch_id).single();
