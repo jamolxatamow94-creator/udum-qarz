@@ -458,7 +458,7 @@ async function showCustomer(id){
  button("+ To'lov",()=>transaction(c,"payment"),"green")
  );
  if(c.archived){
- if(admin())actions.append(button("Arxivdan qaytarish",()=>changeArchive(c,false),"green"));
+ actions.append(button("Arxivdan qaytarish",()=>changeArchive(c,false),"green"));
  box.append(node("p","Arxivlangan mijoz","muted"));
  }else if(!c.archived){
  if(admin())actions.append(button("Tahrirlash",()=>editCustomer(c),"secondary"));
@@ -663,7 +663,6 @@ async function editCustomer(c){
  }catch(e){loading.textContent=e.message;}
 }
 async function changeArchive(c,archived){
- if(!archived&&!admin())return;
  if(archived&&Number(c.balance)!==0)return;
  if(!confirm(c.full_name+ (archived?" — arxivlashni tasdiqlaysizmi?":" — arxivdan qaytarilsinmi?")))return;
  const buttons=[...el("modalBody").querySelectorAll("button")];
