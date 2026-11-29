@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UDUM QARZ</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#087f8c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="UDUM QARZ">
+<link rel="icon" type="image/png" href="./icons/udum-192.png">
+<link rel="apple-touch-icon" href="./icons/udum-180.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 .reportWide{max-width:950px}.reportScroll{overflow-x:auto}.reportTable{border-collapse:collapse;width:100%;font-size:13px}.reportTable td,.reportTable th{padding:9px;border-bottom:1px solid #ccd8d8;text-align:left;white-space:nowrap}.reportTable th{background:#e1eeee}
@@ -104,7 +110,7 @@ footer{text-align:center;color:#718586;padding:20px;font-size:13px}
 <body>
 <header>
 <b>UDUM QARZ</b>
-<button id="logout" class="small secondary" hidden>Chiqish</button>
+<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button id="installApp" class="small secondary" type="button" hidden>Ilovani o‘rnatish</button><button id="logout" class="small secondary" hidden>Chiqish</button></div>
 </header>
 <main>
 <section id="login" class="card login">
@@ -1030,6 +1036,25 @@ async function expenseReport(){
 
 
 
+let installPrompt=null;
+const installButton=el("installApp");
+const standalone=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+installButton.hidden=standalone();
+window.addEventListener("beforeinstallprompt",event=>{
+ event.preventDefault();installPrompt=event;installButton.hidden=standalone();
+});
+window.addEventListener("appinstalled",()=>{installPrompt=null;installButton.hidden=true;});
+installButton.onclick=async()=>{
+ if(installButton.disabled)return;
+ if(!installPrompt){
+  alert("Android: Chrome → ⋮ → Установить приложение / Добавить на главный экран.\nWindows: Chrome yoki Edge menyusi → Установить приложение.\niPhone: Safari → Поделиться → На экран «Домой».");
+  return;
+ }
+ installButton.disabled=true;
+ try{const prompt=installPrompt;installPrompt=null;await prompt.prompt();const choice=await prompt.userChoice;if(choice?.outcome==="accepted")installButton.hidden=true;}
+ catch(e){alert("Brauzer menyusi orqali ilovani o‘rnating.");}
+ finally{installButton.disabled=false;}
+};
 init();
 </script>
 </body>
