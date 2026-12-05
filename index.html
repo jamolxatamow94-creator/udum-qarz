@@ -485,12 +485,12 @@ el("newCustomer").onclick=()=>{
  b.disabled=true;
  try{
  if(!f.get("name").trim())throw new Error("Ism kiriting.");
- await rpc("add_customer",{
+ const newId=await rpc("add_customer",{
  p_full_name:f.get("name").trim(),
  p_phone:f.get("phone").trim()||null,
  p_note:f.get("note").trim()||null
  });
- el("modal").close();
+ transaction({customer_id:newId,full_name:f.get("name").trim()},"debt");
  await load();
  }catch(e){el("modalMessage").textContent=e.message}
  finally{b.disabled=false}
@@ -511,7 +511,7 @@ async function showCustomer(id){
  actions.append(button("Arxivdan qaytarish",()=>changeArchive(c,false),"green"));
  box.append(node("p","Arxivlangan mijoz","muted"));
  }else if(!c.archived){
- if(admin())actions.append(button("Tahrirlash",()=>editCustomer(c),"secondary"));
+ actions.append(button("Tahrirlash",()=>editCustomer(c),"secondary"));
  const archiveButton=button("Arxivlash",()=>changeArchive(c,true),"secondary");
  archiveButton.disabled=Number(c.balance)!==0;
  actions.append(archiveButton);
@@ -534,6 +534,7 @@ async function showCustomer(id){
  if(t.note)r.append(node("p",t.note));
  if(!t.cancelled&&!c.archived&&(admin()||t.employee_id===profile.id)){
  if(t.branch_id&&t.type!=="note")r.append(button("Chek biriktirish",()=>receipt(t.transaction_id,id),"small secondary"));
+ if(t.type==="debt"||t.type==="payment")r.append(button("Tahrirlash",()=>editTransaction(c,t),"small secondary"));
  const cancel=button("Bekor qilish",()=>cancelOperation(t.transaction_id,id),"small secondary");
  cancel.style.color="#b91c1c";
  if(admin()||reportDate(new Date(t.created_at))===reportDate())r.append(cancel);
@@ -541,6 +542,21 @@ async function showCustomer(id){
  if(Number(t.receipt_count)>0)r.append(button("Chekni ko'rish",()=>viewReceipts(t.transaction_id,id),"small secondary"));
  history.append(r);
  }
+}
+function editTransaction(c,t){
+ const box=modal(t.type==="debt"?"Qarzni tahrirlash":"To‘lovni tahrirlash");
+ box.append(node("p",c.full_name));
+ const f=document.createElement("form");
+ f.innerHTML='<label>Summa</label><input name="amount" inputmode="decimal" required><label>Izoh</label><textarea name="note"></textarea>'+(t.type==="payment"?'<label>To‘lov usuli</label><select name="method" required><option value="">Tanlang</option><option value="cash">Naqd</option><option value="click">CLICK</option></select>':'')+'<label>Tahrirlash sababi</label><textarea name="reason" required></textarea><button class="full">Saqlash</button>';
+ f.elements.amount.value=String(Number(t.amount)/1000);
+ f.elements.note.value=t.note||"";
+ if(t.type==="payment")f.elements.method.value=t.payment_method||"";
+ box.append(f,button("Orqaga",()=>showCustomer(c.customer_id),"secondary"));
+ f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");if(b.disabled)return;b.disabled=true;try{
+ const reason=f.elements.reason.value.trim();if(!reason)throw Error("Sababni kiriting.");
+ await rpc("edit_transaction",{p_id:t.transaction_id,p_amount:amountFromThousands(f.elements.amount.value),p_note:f.elements.note.value,p_method:t.type==="payment"?f.elements.method.value:null,p_reason:reason});
+ await load();await showCustomer(c.customer_id);
+ }catch(err){el("modalMessage").textContent=err.message;}finally{b.disabled=false;}};
 }
 function transaction(c,type){
  const box=modal(type==="debt"?"Qarz yozish":"To'lov olish");
@@ -701,6 +717,7 @@ async function editCustomer(c){
  form.elements.name.value=data.full_name;
  form.elements.phone.value=data.phone||"";
  form.elements.note.value=data.note||"";
+ form.elements.note.readOnly=!admin();
  box.append(form,button("Orqaga",()=>showCustomer(c.customer_id),"secondary"));
  form.onsubmit=async e=>{
  e.preventDefault();const b=form.querySelector("button");b.disabled=true;
@@ -812,7 +829,7 @@ async function customerReport(initial){
 el('showReports').onclick=reportMenu;
 
 
-function auditLabel(t){if(t.table_name==='legacy_import')return 'Eski baza import qilindi';const a=String(t.action||'').toUpperCase(),o=t.old_data||{},n=t.new_data||{},create=['CREATE','INSERT'].includes(a);if(t.table_name==='branches')return create?'Yangi do‘kon qo‘shildi':n.active===true?'Do‘kon qayta faollashtirildi':'Do‘kon faolsizlantirildi';if(t.table_name==='expenses')return a==='CANCEL'?'Xarajat bekor qilindi':'Xarajat kiritildi';if(['expense_categories','expense_subcategories'].includes(t.table_name))return (t.table_name==='expense_categories'?'Kategoriya':'Podkategoriya')+(create?' qo‘shildi':n.active===false?' faolsizlantirildi':' yangilandi');if(t.table_name==='profiles'){if(a==='PASSWORD_RESET')return 'Xodim paroli almashtirildi';if(create)return 'Yangi xodim yaratildi';if(a==='UPDATE'){if(o.active!==n.active&&typeof n.active==='boolean')return n.active?'Xodim qayta faollashtirildi':'Xodim faolsizlantirildi';return 'Xodim ma’lumotlari o‘zgartirildi';}}if(t.table_name==='customers'){if(create)return 'Yangi mijoz qo‘shildi';if(a==='UPDATE'){if(o.archived!==n.archived&&typeof n.archived==='boolean')return n.archived?'Mijoz arxivlandi':'Mijoz tiklandi';return 'Mijoz tahrirlandi';}}if(t.table_name==='transactions'){if((n.cancelled===true&&o.cancelled!==true)||a.includes('CANCEL'))return 'Operatsiya bekor qilindi';if(create)return n.type==='debt'?'Qarz yozildi':n.type==='payment'?'To‘lov olindi':'Operatsiya qo‘shildi';}if(t.table_name==='attachments'){if(a.includes('CONFIRM')||a==='UPDATE')return 'Chek ma’lumoti yangilandi';if(create||a.includes('PREPARE'))return 'Chek biriktirish boshlandi';}return t.table_name+' — '+a;}
+function auditLabel(t){if(t.table_name==='legacy_import')return 'Eski baza import qilindi';const a=String(t.action||'').toUpperCase(),o=t.old_data||{},n=t.new_data||{},create=['CREATE','INSERT'].includes(a);if(t.table_name==='branches')return create?'Yangi do‘kon qo‘shildi':n.active===true?'Do‘kon qayta faollashtirildi':'Do‘kon faolsizlantirildi';if(t.table_name==='expenses')return a==='CANCEL'?'Xarajat bekor qilindi':'Xarajat kiritildi';if(['expense_categories','expense_subcategories'].includes(t.table_name))return (t.table_name==='expense_categories'?'Kategoriya':'Podkategoriya')+(create?' qo‘shildi':n.active===false?' faolsizlantirildi':' yangilandi');if(t.table_name==='profiles'){if(a==='PASSWORD_RESET')return 'Xodim paroli almashtirildi';if(create)return 'Yangi xodim yaratildi';if(a==='UPDATE'){if(o.active!==n.active&&typeof n.active==='boolean')return n.active?'Xodim qayta faollashtirildi':'Xodim faolsizlantirildi';return 'Xodim ma’lumotlari o‘zgartirildi';}}if(t.table_name==='customers'){if(create)return 'Yangi mijoz qo‘shildi';if(a==='UPDATE'){if(o.archived!==n.archived&&typeof n.archived==='boolean')return n.archived?'Mijoz arxivlandi':'Mijoz tiklandi';return 'Mijoz tahrirlandi';}}if(t.table_name==='transactions'){if((n.cancelled===true&&o.cancelled!==true)||a.includes('CANCEL'))return 'Operatsiya bekor qilindi';if(create)return n.type==='debt'?'Qarz yozildi':n.type==='payment'?'To‘lov olindi':'Operatsiya qo‘shildi';if(a==='UPDATE')return n.type==='debt'?'Qarz tahrirlandi':'To‘lov tahrirlandi';}if(t.table_name==='attachments'){if(a.includes('CONFIRM')||a==='UPDATE')return 'Chek ma’lumoti yangilandi';if(create||a.includes('PREPARE'))return 'Chek biriktirish boshlandi';}return t.table_name+' — '+a;}
 function auditFields(data,pm,cm,bm){
  if(!data||typeof data!=='object')return [];
  const fields=[['full_name','Ism familiya'],['name','Nomi'],['category_name','Kategoriya'],['subcategory_name','Podkategoriya'],['comment','Kommentariya'],['customer_id','Mijoz'],['phone','Telefon'],['type','Operatsiya'],['amount','Summa'],['payment_method','To‘lov usuli'],['branch_id','Do‘kon'],['employee_id','Mas’ul xodim'],['note','Izoh'],['due_date','To‘lov muddati'],['created_at','Yaratilgan vaqt'],['updated_at','Yangilangan vaqt'],['cancelled','Holati'],['cancelled_by','Bekor qilgan xodim'],['cancelled_at','Bekor qilingan vaqt'],['cancel_reason','Bekor qilish sababi'],['archived','Arxiv holati'],['file_name','Chek fayli'],['confirmed','Chek tasdiqlangan'],['confirmed_at','Tasdiqlangan vaqt'],['active','Faollik']];
