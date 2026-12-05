@@ -125,6 +125,7 @@ footer{text-align:center;color:#718586;padding:20px;font-size:13px}
 .homeBranch{border-top:1px solid #e4eeee;padding:10px 0 5px;display:grid;grid-template-columns:minmax(110px,1.15fr) repeat(3,minmax(0,1fr));align-items:center;gap:12px}.homeBranch>b{font-size:13px;overflow-wrap:anywhere}
 @media(max-width:580px){.homeCharts{grid-template-columns:1fr}.homeBranch{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.homeBranch>b{grid-column:1/-1}.homeBarCaption{flex-wrap:wrap;gap:2px}.homeChart{padding:12px}.homeMetric{padding:10px}}
 
+.dueBadge{display:block!important;width:fit-content;padding:4px 7px;margin:5px 0;border-radius:6px;font-size:12px;font-weight:600}.dueBadge.overdue{background:#fde8e7;color:#b42318}.dueBadge.today{background:#fff0c7;color:#875300}.dueBadge.future{background:#e4f1fb;color:#245d89}
 </style>
 </head>
 <body>
@@ -205,11 +206,14 @@ let customers=[],branches=[],archivedCustomers=[],personalAccount=null;
 let archiveMode=false,archiveTotal=null,archivePage=0,loadVersion=0;
 const ARCHIVE_PAGE_SIZE=50;
 const CUSTOMER_COLUMNS="customer_id,full_name,phone,archived,total_debt,total_paid,balance,created_at";
-let customerSort="default";
+let customerSort="default",customerDueFilter="all",customerDueMap=new Map();
+function dueInfo(id){const dates=customerDueMap.get(id)||[],today=reportDate(),over=dates.filter(x=>x.due_date<today),now=dates.filter(x=>x.due_date===today),future=dates.filter(x=>x.due_date>today);const selected=over.length?over:now.length?now:future;return selected.length?{kind:over.length?"overdue":now.length?"today":"future",date:selected[0].due_date,amount:selected.reduce((a,x)=>a+Number(x.remaining_amount),0)}:null;}
+function dueLabel(d){if(d.kind==="overdue"){const days=Math.round((Date.parse(reportDate())-Date.parse(d.date))/86400000);return days+" kun kechikkan · "+money(d.amount);}return d.kind==="today"?"Bugun to‘lanishi kerak · "+money(d.amount):"Muddat: "+d.date.split("-").reverse().join(".");}
+function dueBadge(d){return node("small",dueLabel(d),"dueBadge "+d.kind);}
 const customerSortOptions=[["default","Standart"],["az","Alifbo: A → Z"],["za","Alifbo: Z → A"],["debtDesc","Qarz qoldig‘i: ko‘p → kam"],["debtAsc","Qarz qoldig‘i: kam → ko‘p"],["newest","Yaratilgan sana: eng yangi"],["oldest","Yaratilgan sana: eng eski"]];
 const customerCollator=new Intl.Collator("uz",{sensitivity:"base",numeric:true});
 function compareCustomers(a,b,mode){const name=customerCollator.compare(a.full_name||"",b.full_name||"");const tie=name||String(a.customer_id).localeCompare(String(b.customer_id));switch(mode){case "az":return tie;case "za":return -tie;case "debtDesc":return Number(b.balance)-Number(a.balance)||tie;case "debtAsc":return Number(a.balance)-Number(b.balance)||tie;case "newest":return Date.parse(b.created_at)-Date.parse(a.created_at)||tie;case "oldest":return Date.parse(a.created_at)-Date.parse(b.created_at)||tie;default:return 0;}}
-el("customerSort").onclick=()=>{const box=modal("Mijozlarni saralash");for(const [value,label] of customerSortOptions){const k=button((customerSort===value?"✓ ":"")+label,()=>{customerSort=value;archivePage=0;el("customerSort").textContent=value==="default"?"☰ Filtr":"☰ Filtr ✓";el("modal").close();renderCustomers();},customerSort===value?"green full":"secondary full");k.setAttribute("aria-pressed",String(customerSort===value));box.append(k);}};
+el("customerSort").onclick=()=>{const box=modal("Mijozlarni saralash");for(const [value,label] of customerSortOptions){const k=button((customerSort===value?"✓ ":"")+label,()=>{customerSort=value;archivePage=0;el("customerSort").textContent=value==="default"&&customerDueFilter==="all"?"☰ Filtr":"☰ Filtr ✓";el("modal").close();renderCustomers();},customerSort===value?"green full":"secondary full");k.setAttribute("aria-pressed",String(customerSort===value));box.append(k);}box.append(node("h3","To‘lov muddati"));for(const [value,label] of [["all","Barcha mijozlar"],["overdue","Muddati o‘tgan"],["today","Bugun to‘laydigan"],["future","Kelgusi muddatli"],["none","Muddati belgilanmagan qarzdorlar"]]){const k=button((customerDueFilter===value?"✓ ":"")+label,()=>{customerDueFilter=value;archivePage=0;el("customerSort").textContent=customerSort==="default"&&value==="all"?"☰ Filtr":"☰ Filtr ✓";el("modal").close();renderCustomers();},customerDueFilter===value?"green full":"secondary full");box.append(k);}};
 let profile=null;
 const admin=()=>profile?.role==="admin";
 const thousand=n=>Number(n||0)/1000;
@@ -391,12 +395,14 @@ async function load(){
  const archiveRequest=wantArchive
   ?read("customer_balances",CUSTOMER_COLUMNS,true).then(rows=>({rows,count:rows.length}))
   :db.from("customers").select("id",{count:"exact",head:true}).eq("archived",true).then(({count,error})=>{if(error)throw error;if(count===null)throw Error("Arxiv sonini aniqlab bo‘lmadi.");return {rows:[],count};});
- const [c,b,archive]=await Promise.all([
+ const [c,b,archive,dueRows]=await Promise.all([
  read("customer_balances",CUSTOMER_COLUMNS,false),
  read("branches","id,name,active,account_owner"),
- archiveRequest
+ archiveRequest,
+ read("open_customer_debt_due","transaction_id,customer_id,due_date,remaining_amount")
  ]);
  if(version!==loadVersion||wantArchive!==archiveMode)return false;
+ customerDueMap=new Map();for(const d of dueRows){if(!customerDueMap.has(d.customer_id))customerDueMap.set(d.customer_id,[]);customerDueMap.get(d.customer_id).push(d);}for(const list of customerDueMap.values())list.sort((a,b)=>a.due_date.localeCompare(b.due_date));
  customers=c;
  archivedCustomers=archive.rows;
  archiveTotal=archive.count;
@@ -422,7 +428,7 @@ function renderCustomers(){
  const box=el("customers");
  box.replaceChildren();
  const list=(archiveMode?archivedCustomers:customers).filter(c=>
- (c.full_name+" "+(c.phone||"")).toLowerCase().includes(q)
+ (c.full_name+" "+(c.phone||"")).toLowerCase().includes(q)&& (archiveMode||customerDueFilter==="all"||(customerDueFilter==="none"?Number(c.balance)>0&&!dueInfo(c.customer_id):dueInfo(c.customer_id)?.kind===customerDueFilter))
  );
  if(customerSort!=="default")list.sort((a,b)=>compareCustomers(a,b,customerSort));
  if(!list.length)box.append(node("p","Mijozlar topilmadi.","muted"));
@@ -435,6 +441,7 @@ function renderCustomers(){
  const info=node("div","");
  info.append(node("b",c.full_name),
  node("small",c.phone||"Telefon kiritilmagan"));
+ const due=dueInfo(c.customer_id);if(due&&!c.archived)info.append(dueBadge(due));
  row.append(info,node("span",money(c.balance),"money"));
  row.onclick=()=>showCustomer(c.customer_id);
  fragment.append(row);
@@ -535,6 +542,7 @@ async function showCustomer(id){
  const box=modal(c.full_name);
  box.append(node("p",c.phone||"Telefon yo'q"),
  node("h2",money(c.balance),"money"));
+ const due=dueInfo(id);if(due&&!c.archived)box.append(dueBadge(due));
  const actions=node("div","","grid");
  if(!c.archived) actions.append(
  button("+ Qarz",()=>transaction(c,"debt")),
@@ -564,6 +572,7 @@ async function showCustomer(id){
  r.append(node("b",t.type==="note"?"Izoh":(t.type==="debt"?"Qarz":"To'lov")+" — "+money(t.amount)),
  node("small",t.branch_name+" | "+operationDateLabel(t)+" | Kiritilgan: "+new Date(t.created_at).toLocaleString("ru-RU",{timeZone:"Asia/Tashkent"})+(t.type==="payment"?" | "+paymentLabel(t):"")),
  node("p",t.cancelled?"Bekor qilingan":"Cheklar: "+t.receipt_count,"muted"));
+ const openDue=(customerDueMap.get(id)||[]).find(d=>d.transaction_id===t.transaction_id);if(openDue)r.append(dueBadge({kind:openDue.due_date<reportDate()?"overdue":openDue.due_date===reportDate()?"today":"future",date:openDue.due_date,amount:Number(openDue.remaining_amount)}));
  if(t.note)r.append(node("p",t.note));
  if(!t.cancelled&&!c.archived&&(admin()||t.employee_id===profile.id)){
  if(t.branch_id&&t.type!=="note")r.append(button("Chek biriktirish",()=>receipt(t.transaction_id,id),"small secondary"));
