@@ -131,8 +131,8 @@ footer{text-align:center;color:#718586;padding:20px;font-size:13px}
 <div><button id="adminMfa" class="small secondary" type="button" hidden>2FA himoyasi</button> <button id="refresh" class="small secondary" type="button">Yangilash</button></div>
 </div>
 <p id="refreshStatus" class="muted" role="status" aria-live="polite" style="margin:0 0 10px;text-align:right"></p>
-<div class="grid" style="margin-bottom:12px"><button id="debtTab" type="button" aria-pressed="true">Qarzdorlik</button><button id="expenseTab" type="button" aria-pressed="false">Xarajatlar</button></div>
-<div id="debtPanel">
+<div class="grid" style="margin-bottom:12px"><button id="homeTab" type="button" hidden style="grid-column:1/-1;background:#345b91">Bosh sahifa</button><button id="debtTab" type="button" aria-pressed="true">Qarzdorlik</button><button id="expenseTab" type="button" aria-pressed="false">Xarajatlar</button></div>
+<div id="homePanel" hidden></div><div id="debtPanel">
 <div class="grid">
 <div class="stat total">
 <small>Qarz qoldig'i</small>
@@ -338,7 +338,10 @@ async function checkUser(user){
  el("login").hidden=true;
  el("dashboard").hidden=false;
  el("logout").hidden=false;
+ el("homeTab").hidden=!admin();
+ switchPanel(admin()?"home":"debt",false);
  await load();
+ if(admin())await loadHome();
 }
 el("loginForm").onsubmit=async e=>{
  e.preventDefault();
@@ -440,7 +443,7 @@ el("refresh").onclick=async()=>{
  const b=el("refresh"),status=el("refreshStatus");
  if(b.disabled)return;
  b.disabled=true;b.textContent="Yangilanmoqda...";status.textContent="Ma’lumotlar serverdan olinmoqda...";
- try{const ok=el("expensePanel").hidden?await load():await loadExpenses();if(ok){b.textContent="Yangilandi ✓";}else{b.textContent="Qayta urinish";status.textContent="Yangilashda xatolik. Internetni tekshirib qayta urinib ko‘ring.";}}
+ try{const ok=!el("homePanel").hidden?await loadHome():el("expensePanel").hidden?await load():await loadExpenses();if(ok){b.textContent="Yangilandi ✓";}else{b.textContent="Qayta urinish";status.textContent="Yangilashda xatolik. Internetni tekshirib qayta urinib ko‘ring.";}}
  catch(e){errorMessage(e);b.textContent="Qayta urinish";status.textContent="Yangilashda xatolik.";}finally{b.disabled=false;}
 };
 el("closeModal").onclick=()=>el("modal").close();
@@ -1031,9 +1034,37 @@ async function loadExpenses(){
  const reserveBox=node("div","","customer");reserveBox.append(node("h3","Zaxira pul / Kun yakuni"));const daily=reserveSummary(rows,reserves);for(const d of daily.slice(0,30)){const line=node("div","","customer");line.append(node("b",operationDateLabel(d)+" | "+(pm.get(d.employee_id)||"Xodim")+" | "+(bm.get(d.branch_id)||"Hisob")),node("p","Zaxira: "+money(d.z)+" · Naqd xarajat: "+money(d.cash)),node("small",d.status));if(d.valid)line.append(node("p","Zaxiradan: "+money(d.u)+" | Savdodan: "+money(d.sales)+" | Qoldiq: "+money(d.left)));reserveBox.append(line);}if(daily.length>30)reserveBox.append(node("small","To‘liq ro‘yxat Hisobot bo‘limida."));const rb=node("div","","grid");rb.append(button("Zaxira pul",()=>reserveDialog("reserve"),"green"),button("Kun yakuni",()=>reserveDialog("close")));reserveBox.append(rb);root.append(reserveBox,body,button("+ Yangi xarajat",()=>newExpense(null,exBranch),"exadd"),nav,button("Amallar tarixi",()=>showAudit("expense"),"small secondary full"));panel.replaceChildren(root);render();el("refreshStatus").textContent="Oxirgi yangilanish: "+expDate(new Date());return true;
  }catch(e){if(v===expenseGeneration)panel.replaceChildren(node("p",e.message||String(e),"red"),button("Qayta urinish",loadExpenses,"secondary full"));return false;}
 }
-el("debtTab").onclick=()=>{expenseGeneration++;el("debtPanel").hidden=false;el("expensePanel").hidden=true;el("debtTab").setAttribute("aria-pressed","true");el("expenseTab").setAttribute("aria-pressed","false");load();};
-el("expenseTab").onclick=()=>{el("debtPanel").hidden=true;el("expensePanel").hidden=false;el("debtTab").setAttribute("aria-pressed","false");el("expenseTab").setAttribute("aria-pressed","true");loadExpenses();};
-function exCalculate(a,op,b){if(op==="+")return a+b;if(op==="−")return a-b;if(op==="×")return a*b;if(op==="÷"){if(b===0)throw Error("Nolga bo‘lib bo‘lmaydi");return a/b;}return b;}
+let homeVersion=0,homePeriod="day";
+function switchPanel(which,refresh=true){
+ if(which==="home"&&!admin())which="debt";
+ expenseGeneration++;homeVersion++;
+ for(const k of ["home","debt","expense"]){el(k+"Panel").hidden=k!==which;el(k+"Tab").setAttribute("aria-pressed",String(k===which));}
+ if(refresh){if(which==="home")loadHome();else if(which==="debt")load();else loadExpenses();}
+}
+el("homeTab").onclick=()=>switchPanel("home");
+el("debtTab").onclick=()=>switchPanel("debt");
+el("expenseTab").onclick=()=>switchPanel("expense");
+async function homeRead(table,columns,start,end){const out=[];for(let i=0;;i+=500){let q=db.from(table).select(columns).gte("operation_date",start).lte("operation_date",end).order("id").range(i,i+499);const {data,error}=await q;if(error)throw error;out.push(...data);if(data.length<500)return out;}}
+async function loadHome(){
+ if(!admin())return false;const panel=el("homePanel"),v=++homeVersion,root=node("div","","card");
+ const top=node("div","","line"),select=document.createElement("select");select.style.width="auto";for(const [k,l] of [["day","Kunlik"],["week","Haftalik"],["month","Oylik"]])select.append(new Option(l,k));select.value=homePeriod;select.onchange=()=>{homePeriod=select.value;loadHome();};top.append(node("h3","Boshqaruv paneli"),select);root.append(top);const content=node("div","Yuklanmoqda...");root.append(content);panel.replaceChildren(root);
+ try{
+ const today=reportDate(),start=homePeriod==="day"?today:homePeriod==="week"?shiftDay(today,-((new Date(today+"T00:00:00Z").getUTCDay()+6)%7)):today.slice(0,7)+"-01";
+ const [tx,ex,res,ps,bs,balances]=await Promise.all([homeRead("transactions","id,branch_id,employee_id,type,amount,cancelled,operation_date",start,today),homeRead("expenses","id,branch_id,employee_id,amount,cancelled,payment_method,operation_date",start,today),reserveRows(start,today),read("profiles","id,full_name,role,active,branch_id"),read("branches","id,name,active,account_owner"),read("customer_balances","customer_id,balance",false)]);
+ if(v!==homeVersion||panel.hidden||!admin())return false;
+ const active=tx.filter(x=>!x.cancelled),expenses=ex.filter(x=>!x.cancelled),sum=(r)=>r.reduce((n,x)=>n+Number(x.amount||0),0),daily=reserveSummary(ex,res),latest=new Map();for(const d of daily){const k=d.employee_id+"|"+d.branch_id;if(!latest.has(k))latest.set(k,d);}
+ const debt=sum(active.filter(x=>x.type==="debt")),paid=sum(active.filter(x=>x.type==="payment")),total=sum(expenses),balance=balances.reduce((n,x)=>n+Number(x.balance||0),0);
+ content.replaceChildren(node("p",exLabel(start,today)+" · Summalar ming so‘mda","muted"));
+ const stats=node("div","","grid");for(const [k,n] of [["Umumiy qarz qoldig‘i",balance],["Davrda berilgan qarz",debt],["Davrda olingan to‘lov",paid],["Davrda jami xarajat",total],["Naqd xarajat",sum(expenses.filter(x=>x.payment_method==="cash"))],["CLICK xarajat",sum(expenses.filter(x=>x.payment_method==="click"))],["Oxirgi yakunlangan zaxira qoldig‘i",[...latest.values()].filter(x=>x.valid).reduce((n,x)=>n+x.left,0)]])stats.append(expenseStat(k,money(n)));content.append(stats,node("h3","Do‘konlar va hisoblar"));
+ for(const b of bs){const t=active.filter(x=>x.branch_id===b.id),e=expenses.filter(x=>x.branch_id===b.id);if(!b.active&&!t.length&&!e.length)continue;const card=node("div","","customer");card.append(node("b",b.name),node("p","Qarz: "+money(sum(t.filter(x=>x.type==="debt")))+" | To‘lov: "+money(sum(t.filter(x=>x.type==="payment")))),node("small","Xarajat: "+money(sum(e))));content.append(card);}
+ const unassigned=active.filter(x=>!x.branch_id);if(unassigned.length)content.append(node("p","Eski baza (do‘konsiz): qarz "+money(sum(unassigned.filter(x=>x.type==="debt")))+" | to‘lov "+money(sum(unassigned.filter(x=>x.type==="payment"))),"muted"));
+ content.append(node("h3","Kun yakuni nazorati"),node("p",homePeriod==="day"?"Bugungi holat. Xarajat yoki zaxira yozilgan hisoblar tekshiriladi.":"Tanlangan davrdagi yozilgan hisoblar holati; bugungi faollik alohida ko‘rsatiladi.","muted"));
+ const bm=new Map(bs.map(x=>[x.id,x.name]));for(const p of ps.filter(x=>x.active&&x.role==="employee")){const ds=daily.filter(x=>x.employee_id===p.id),todayRows=ds.filter(x=>x.operation_date===today),valid=todayRows.length&&todayRows.every(x=>x.valid),status=todayRows.length?(valid?"Yakunlangan":todayRows.some(x=>x.u!==null&&!x.valid)?"Qayta yakunlash kerak":"Yakunlanmagan"):"Bugun zaxira / naqd xarajat yozilmagan";const card=node("div","","customer");card.append(node("b",p.full_name+" · "+(bm.get(p.branch_id)||"")),node("p",status,valid?"":"muted"));if(homePeriod!=="day")card.append(node("small","Davr: "+ds.filter(x=>x.valid).length+" yakunlangan / "+ds.length+" hisob"));content.append(card);}
+ const admins=ps.filter(x=>x.active&&x.role==="admin");for(const p of admins){for(const d of daily.filter(x=>x.employee_id===p.id&&x.operation_date===today)){const card=node("div","","customer");card.append(node("b",p.full_name+" · "+(bm.get(d.branch_id)||"")),node("p",d.status));content.append(card);}}
+ el("refreshStatus").textContent="Oxirgi yangilanish: "+expDate(new Date());return true;
+ }catch(e){if(v===homeVersion)content.replaceChildren(node("p",e.message||String(e),"red"),button("Qayta urinish",loadHome,"secondary full"));return false;}
+}
+
 async function newExpense(categoryId=null,branchId=""){
  const box=modal("Yangi xarajat"),root=node("div","Yuklanmoqda...","udentry");box.append(root);
  try{const [cats,subs]=await expenseCatalog();if(!root.isConnected)return;
