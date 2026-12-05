@@ -105,6 +105,26 @@ footer{text-align:center;color:#718586;padding:20px;font-size:13px}
 .udentry .exsave{margin-top:10px}
 @media(max-width:420px){.udex .excat{min-height:83px;gap:4px}.udex .exring{padding:8%}}
 
+
+/* Admin overview only */
+#homePanel .card{background:#f9fcfc}
+#homeTab[aria-pressed=true]{box-shadow:0 0 0 2px white,0 0 0 4px #52696b}
+.homeHero{background:linear-gradient(120deg,#087f8c,#14636e);color:#fff;border-radius:16px;padding:18px 20px;margin:12px 0}
+.homeHero small{color:#dcf7f7}.homeHero strong{display:block;font-size:clamp(27px,4vw,38px);margin-top:8px;overflow-wrap:anywhere}
+.homeStats,.homeCharts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.homeMetric{border:1px solid #e0ebeb;border-left:4px solid #3984c5;min-width:0;padding:13px}
+.homeMetric.debt{border-left-color:#c44e52}.homeMetric.paid{border-left-color:#198754}.homeMetric.expense{border-left-color:#d97706}
+.homeMetric strong{font-size:clamp(18px,3vw,25px)}
+.homeChart{background:white;border:1px solid #e0ebeb;border-radius:14px;padding:16px;min-width:0}
+.homeChart h3{font-size:16px;margin:0 0 14px}
+.homeBar{margin:9px 0}.homeBarCaption{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#52696b}.homeBarCaption b{color:#183638}
+.homeTrack{height:8px;background:#edf3f3;border-radius:8px;margin-top:5px;overflow:hidden}.homeFill{height:100%;border-radius:8px}
+.homeRing{width:125px;max-width:100%;aspect-ratio:1;border-radius:50%;padding:13px;margin:0 auto 12px;display:grid;place-items:center}.homeRingInner{background:white;width:100%;height:100%;border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center}.homeRingInner small{color:#718586}.homeRingInner strong{font-size:17px}
+.homeLegend{display:flex;align-items:center;gap:7px;font-size:13px;margin:6px 0}.homeLegend b{margin-left:auto}.homeDot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+.homeKey{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#52696b;margin-bottom:10px}.homeKey>span{display:flex;gap:4px;align-items:center}
+.homeBranch{border-top:1px solid #e4eeee;padding:10px 0 5px;display:grid;grid-template-columns:minmax(110px,1.15fr) repeat(3,minmax(0,1fr));align-items:center;gap:12px}.homeBranch>b{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:580px){.homeCharts{grid-template-columns:1fr}.homeBranch{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.homeBranch>b{grid-column:1/-1}.homeBarCaption{flex-wrap:wrap;gap:2px}.homeChart{padding:12px}.homeMetric{padding:10px}}
+
 </style>
 </head>
 <body>
@@ -1045,22 +1065,25 @@ el("homeTab").onclick=()=>switchPanel("home");
 el("debtTab").onclick=()=>switchPanel("debt");
 el("expenseTab").onclick=()=>switchPanel("expense");
 async function homeRead(table,columns,start,end){const out=[];for(let i=0;;i+=500){let q=db.from(table).select(columns).gte("operation_date",start).lte("operation_date",end).order("id").range(i,i+499);const {data,error}=await q;if(error)throw error;out.push(...data);if(data.length<500)return out;}}
+function homeBar(label,value,max,color){const row=node("div","","homeBar");const caption=node("div","","homeBarCaption");caption.append(node("span",label),node("b",money(value)));const track=node("div","","homeTrack"),bar=node("div","","homeFill");bar.style.width=Math.max(0,Math.min(100,value/max*100))+"%";bar.style.background=color;track.append(bar);row.append(caption,track);return row;}
 async function loadHome(){
  if(!admin())return false;const panel=el("homePanel"),v=++homeVersion,root=node("div","","card");
  const top=node("div","","line"),select=document.createElement("select");select.style.width="auto";for(const [k,l] of [["day","Kunlik"],["week","Haftalik"],["month","Oylik"]])select.append(new Option(l,k));select.value=homePeriod;select.onchange=()=>{homePeriod=select.value;loadHome();};top.append(node("h3","Boshqaruv paneli"),select);root.append(top);const content=node("div","Yuklanmoqda...");root.append(content);panel.replaceChildren(root);
  try{
  const today=reportDate(),start=homePeriod==="day"?today:homePeriod==="week"?shiftDay(today,-((new Date(today+"T00:00:00Z").getUTCDay()+6)%7)):today.slice(0,7)+"-01";
- const [tx,ex,res,ps,bs,balances]=await Promise.all([homeRead("transactions","id,branch_id,employee_id,type,amount,cancelled,operation_date",start,today),homeRead("expenses","id,branch_id,employee_id,amount,cancelled,payment_method,operation_date",start,today),reserveRows(start,today),read("profiles","id,full_name,role,active,branch_id"),read("branches","id,name,active,account_owner"),read("customer_balances","customer_id,balance",false)]);
+ const [tx,ex,res,bs,balances]=await Promise.all([homeRead("transactions","id,branch_id,employee_id,type,amount,cancelled,operation_date",start,today),homeRead("expenses","id,branch_id,employee_id,amount,cancelled,payment_method,operation_date",start,today),reserveRows(start,today),read("branches","id,name,active,account_owner"),read("customer_balances","customer_id,balance",false)]);
  if(v!==homeVersion||panel.hidden||!admin())return false;
  const active=tx.filter(x=>!x.cancelled),expenses=ex.filter(x=>!x.cancelled),sum=(r)=>r.reduce((n,x)=>n+Number(x.amount||0),0),daily=reserveSummary(ex,res),latest=new Map();for(const d of daily){const k=d.employee_id+"|"+d.branch_id;if(!latest.has(k))latest.set(k,d);}
  const debt=sum(active.filter(x=>x.type==="debt")),paid=sum(active.filter(x=>x.type==="payment")),total=sum(expenses),balance=balances.reduce((n,x)=>n+Number(x.balance||0),0);
  content.replaceChildren(node("p",exLabel(start,today)+" · Summalar ming so‘mda","muted"));
- const stats=node("div","","grid");for(const [k,n] of [["Umumiy qarz qoldig‘i",balance],["Davrda berilgan qarz",debt],["Davrda olingan to‘lov",paid],["Davrda jami xarajat",total],["Naqd xarajat",sum(expenses.filter(x=>x.payment_method==="cash"))],["CLICK xarajat",sum(expenses.filter(x=>x.payment_method==="click"))],["Oxirgi yakunlangan zaxira qoldig‘i",[...latest.values()].filter(x=>x.valid).reduce((n,x)=>n+x.left,0)]])stats.append(expenseStat(k,money(n)));content.append(stats,node("h3","Do‘konlar va hisoblar"));
- for(const b of bs){const t=active.filter(x=>x.branch_id===b.id),e=expenses.filter(x=>x.branch_id===b.id);if(!b.active&&!t.length&&!e.length)continue;const card=node("div","","customer");card.append(node("b",b.name),node("p","Qarz: "+money(sum(t.filter(x=>x.type==="debt")))+" | To‘lov: "+money(sum(t.filter(x=>x.type==="payment")))),node("small","Xarajat: "+money(sum(e))));content.append(card);}
- const unassigned=active.filter(x=>!x.branch_id);if(unassigned.length)content.append(node("p","Eski baza (do‘konsiz): qarz "+money(sum(unassigned.filter(x=>x.type==="debt")))+" | to‘lov "+money(sum(unassigned.filter(x=>x.type==="payment"))),"muted"));
- content.append(node("h3","Kun yakuni nazorati"),node("p",homePeriod==="day"?"Bugungi holat. Xarajat yoki zaxira yozilgan hisoblar tekshiriladi.":"Tanlangan davrdagi yozilgan hisoblar holati; bugungi faollik alohida ko‘rsatiladi.","muted"));
- const bm=new Map(bs.map(x=>[x.id,x.name]));for(const p of ps.filter(x=>x.active&&x.role==="employee")){const ds=daily.filter(x=>x.employee_id===p.id),todayRows=ds.filter(x=>x.operation_date===today),valid=todayRows.length&&todayRows.every(x=>x.valid),status=todayRows.length?(valid?"Yakunlangan":todayRows.some(x=>x.u!==null&&!x.valid)?"Qayta yakunlash kerak":"Yakunlanmagan"):"Bugun zaxira / naqd xarajat yozilmagan";const card=node("div","","customer");card.append(node("b",p.full_name+" · "+(bm.get(p.branch_id)||"")),node("p",status,valid?"":"muted"));if(homePeriod!=="day")card.append(node("small","Davr: "+ds.filter(x=>x.valid).length+" yakunlangan / "+ds.length+" hisob"));content.append(card);}
- const admins=ps.filter(x=>x.active&&x.role==="admin");for(const p of admins){for(const d of daily.filter(x=>x.employee_id===p.id&&x.operation_date===today)){const card=node("div","","customer");card.append(node("b",p.full_name+" · "+(bm.get(d.branch_id)||"")),node("p",d.status));content.append(card);}}
+ const cash=sum(expenses.filter(x=>x.payment_method==="cash")),click=sum(expenses.filter(x=>x.payment_method==="click")),reserve=[...latest.values()].filter(x=>x.valid).reduce((n,x)=>n+x.left,0);
+ const hero=node("div","","homeHero");hero.append(node("small","Umumiy qarzdorlik qoldig‘i"),node("strong",money(balance)));content.append(hero);
+ const stats=node("div","","homeStats");for(const [k,n,cl] of [["Berilgan qarz",debt,"debt"],["Olingan to‘lov",paid,"paid"],["Jami xarajat",total,"expense"],["Zaxira qoldig‘i (yakunlangan)",reserve,"reserve"]]){const stat=expenseStat(k,money(n));stat.classList.add("homeMetric",cl);stats.append(stat);}content.append(stats);
+ const charts=node("div","","homeCharts");
+ const overview=node("section","","homeChart");overview.append(node("h3","Davr bo‘yicha ko‘rsatkichlar"));const metrics=[["Berilgan qarz",debt,"#c44e52"],["Olingan to‘lov",paid,"#198754"],["Xarajat",total,"#d97706"]];const max=Math.max(1,...metrics.map(m=>m[1]));for(const [label,value,color] of metrics)overview.append(homeBar(label,value,max,color));charts.append(overview);
+ const distribution=node("section","","homeChart");distribution.append(node("h3","Xarajatlar tarkibi"));const ring=node("div","","homeRing"),share=total>0?cash/total*100:0;ring.style.background=total>0?"conic-gradient(#198754 0% "+share+"%, #3984c5 "+share+"% 100%)":"#e4eeee";ring.setAttribute("role","img");ring.setAttribute("aria-label","Naqd "+money(cash)+", CLICK "+money(click));const inner=node("div","","homeRingInner");inner.append(node("small","Jami"),node("strong",money(total)));ring.append(inner);distribution.append(ring);for(const [label,value,color] of [["Naqd",cash,"#198754"],["CLICK",click,"#3984c5"]]){const l=node("div","","homeLegend");const dot=node("span","","homeDot");dot.style.background=color;l.append(dot,node("span",label),node("b",money(value)));distribution.append(l);}charts.append(distribution);content.append(charts);
+ const branchChart=node("section","","homeChart homeBranches");branchChart.append(node("h3","Do‘konlar va hisoblar"));const legend=node("div","","homeKey");for(const [label,color] of [["Qarz","#c44e52"],["To‘lov","#198754"],["Xarajat","#d97706"]]){const l=node("span","");const dot=node("i","","homeDot");dot.style.background=color;l.append(dot,node("span",label));legend.append(l);}branchChart.append(legend);
+ const groups=bs.map(b=>{const t=active.filter(x=>x.branch_id===b.id),e=expenses.filter(x=>x.branch_id===b.id);return {name:b.name,active:b.active,values:[sum(t.filter(x=>x.type==="debt")),sum(t.filter(x=>x.type==="payment")),sum(e)]};}).filter(b=>b.active||b.values.some(Boolean));const unassigned=active.filter(x=>!x.branch_id);if(unassigned.length)groups.push({name:"Eski baza (do‘konsiz)",values:[sum(unassigned.filter(x=>x.type==="debt")),sum(unassigned.filter(x=>x.type==="payment")),0]});const branchMax=Math.max(1,...groups.flatMap(g=>g.values));for(const g of groups){const block=node("div","","homeBranch");block.append(node("b",g.name));for(let i=0;i<3;i++)block.append(homeBar(["Qarz","To‘lov","Xarajat"][i],g.values[i],branchMax,["#c44e52","#198754","#d97706"][i]));branchChart.append(block);}content.append(branchChart);
  el("refreshStatus").textContent="Oxirgi yangilanish: "+expDate(new Date());return true;
  }catch(e){if(v===homeVersion)content.replaceChildren(node("p",e.message||String(e),"red"),button("Qayta urinish",loadHome,"secondary full"));return false;}
 }
