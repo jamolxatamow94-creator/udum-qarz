@@ -1,16 +1,22 @@
 {
   "id": "./",
-  "name": "UDUM QARZ",
-  "short_name": "UDUM QARZ",
+  "name": "UDUM MANAGER",
+  "short_name": "UDUM MANAGER",
   "lang": "uz",
-  "description": "UDUM qarzdorlik va xarajatlar hisobi",
+  "description": "UDUM moliyaviy boshqaruv tizimi",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#eff7f7",
-  "theme_color": "#087f8c",
+  "theme_color": "#1046b9",
   "prefer_related_applications": false,
   "icons": [
+    {
+      "src": "./icons/udum-manager.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
     {
       "src": "./icons/udum-192.png",
       "sizes": "192x192",
