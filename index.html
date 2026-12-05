@@ -159,7 +159,7 @@ footer{text-align:center;color:#718586;padding:20px;font-size:13px}
 <button id="showAudit" style="background:#345b91">Amallar tarixi</button>
 </div>
 <div class="card">
-<div class="line"><h3>Mijozlar</h3><button id="archiveList" class="small secondary">Arxiv (0)</button></div>
+<div class="line"><h3>Mijozlar</h3><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button id="customerSort" class="small secondary" type="button" aria-label="Mijozlarni saralash">☰ Filtr</button><button id="archiveList" class="small secondary">Arxiv (0)</button></div></div>
 <input id="search" placeholder="Ism yoki telefon raqami">
 <div id="customers"></div>
 </div></div>
@@ -184,7 +184,12 @@ const el=id=>document.getElementById(id);
 let customers=[],branches=[],archivedCustomers=[],personalAccount=null;
 let archiveMode=false,archiveTotal=null,archivePage=0,loadVersion=0;
 const ARCHIVE_PAGE_SIZE=50;
-const CUSTOMER_COLUMNS="customer_id,full_name,phone,archived,total_debt,total_paid,balance";
+const CUSTOMER_COLUMNS="customer_id,full_name,phone,archived,total_debt,total_paid,balance,created_at";
+let customerSort="default";
+const customerSortOptions=[["default","Standart"],["az","Alifbo: A → Z"],["za","Alifbo: Z → A"],["debtDesc","Qarz qoldig‘i: ko‘p → kam"],["debtAsc","Qarz qoldig‘i: kam → ko‘p"],["newest","Yaratilgan sana: eng yangi"],["oldest","Yaratilgan sana: eng eski"]];
+const customerCollator=new Intl.Collator("uz",{sensitivity:"base",numeric:true});
+function compareCustomers(a,b,mode){const name=customerCollator.compare(a.full_name||"",b.full_name||"");const tie=name||String(a.customer_id).localeCompare(String(b.customer_id));switch(mode){case "az":return tie;case "za":return -tie;case "debtDesc":return Number(b.balance)-Number(a.balance)||tie;case "debtAsc":return Number(a.balance)-Number(b.balance)||tie;case "newest":return Date.parse(b.created_at)-Date.parse(a.created_at)||tie;case "oldest":return Date.parse(a.created_at)-Date.parse(b.created_at)||tie;default:return 0;}}
+el("customerSort").onclick=()=>{const box=modal("Mijozlarni saralash");for(const [value,label] of customerSortOptions){const k=button((customerSort===value?"✓ ":"")+label,()=>{customerSort=value;archivePage=0;el("customerSort").textContent=value==="default"?"☰ Filtr":"☰ Filtr ✓";el("modal").close();renderCustomers();},customerSort===value?"green full":"secondary full");k.setAttribute("aria-pressed",String(customerSort===value));box.append(k);}};
 let profile=null;
 const admin=()=>profile?.role==="admin";
 const thousand=n=>Number(n||0)/1000;
@@ -396,6 +401,7 @@ function renderCustomers(){
  const list=(archiveMode?archivedCustomers:customers).filter(c=>
  (c.full_name+" "+(c.phone||"")).toLowerCase().includes(q)
  );
+ if(customerSort!=="default")list.sort((a,b)=>compareCustomers(a,b,customerSort));
  if(!list.length)box.append(node("p","Mijozlar topilmadi.","muted"));
  const pages=Math.max(1,Math.ceil(list.length/ARCHIVE_PAGE_SIZE));
  archivePage=Math.min(Math.max(archivePage,0),pages-1);
@@ -491,7 +497,7 @@ el("newCustomer").onclick=()=>{
  p_phone:f.get("phone").trim()||null,
  p_note:f.get("note").trim()||null
  });
- const created={customer_id:newId,full_name:f.get("name").trim(),phone:f.get("phone").trim()||null,archived:false,balance:0,total_debt:0,total_paid:0};
+ const created={customer_id:newId,full_name:f.get("name").trim(),phone:f.get("phone").trim()||null,archived:false,balance:0,total_debt:0,total_paid:0,created_at:new Date().toISOString()};
  customers=[...customers.filter(x=>x.customer_id!==newId),created];
  renderCustomers();
  await showCustomer(newId);
