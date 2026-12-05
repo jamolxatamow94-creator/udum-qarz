@@ -504,9 +504,7 @@ function newBranch(){
  f.onsubmit=async ev=>{ev.preventDefault();const btn=f.querySelector("button");btn.disabled=true;try{await rpc("add_branch",{p_name:f.elements.name.value.trim()});await load();await showBranches();}catch(e){el("modalMessage").textContent=e.message||String(e);}finally{btn.disabled=false;}};
 }
 el("showBranches").onclick=showBranches;
-function duplicateName(value){return String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/[‘’ʻʼ`']/g,"").replace(/\s+/g," ").trim();}
 function duplicatePhone(value){let d=String(value||"").replace(/\D/g,"");if(d.length===12&&d.startsWith("998"))d=d.slice(3);if(d.length===14&&d.startsWith("00998"))d=d.slice(5);return d.length>=7?d:"";}
-function findDuplicateCustomers(rows,name,phone){const n=duplicateName(name),p=duplicatePhone(phone);return rows.map(c=>{const cn=duplicateName(c.full_name),cp=duplicatePhone(c.phone),samePhone=!!p&&p===cp,sameName=!!n&&n===cn;return {c,samePhone,sameName};}).filter(x=>x.samePhone||x.sameName).sort((a,b)=>Number(b.samePhone)-Number(a.samePhone)||Number(a.c.archived)-Number(b.c.archived));}
 async function openDuplicateCustomer(id){const {data,error}=await db.from("customer_balances").select(CUSTOMER_COLUMNS).eq("customer_id",id).single();if(error)throw error;customers=customers.filter(c=>c.customer_id!==id);archivedCustomers=archivedCustomers.filter(c=>c.customer_id!==id);(data.archived?archivedCustomers:customers).push(data);await showCustomer(id);}
 el("newCustomer").onclick=()=>{
  const box=modal("Yangi mijoz");
@@ -522,8 +520,8 @@ el("newCustomer").onclick=()=>{
  <button class="full">Saqlash</button>
  </form>`;
  const form=el("customerForm"),warning=el("duplicateWarning");let acceptedKey=null;
- const inputKey=()=>JSON.stringify([duplicateName(form.elements.name.value),duplicatePhone(form.elements.phone.value)]);
- for(const field of [form.elements.name,form.elements.phone])field.addEventListener("input",()=>{acceptedKey=null;warning.hidden=true;warning.replaceChildren();});
+ const inputKey=()=>duplicatePhone(form.elements.phone.value);
+ for(const field of [form.elements.phone])field.addEventListener("input",()=>{acceptedKey=null;warning.hidden=true;warning.replaceChildren();});
  form.onsubmit=async e=>{
  e.preventDefault();
  const f=new FormData(e.target);
@@ -532,14 +530,14 @@ el("newCustomer").onclick=()=>{
  try{
  if(!f.get("name").trim())throw new Error("Ism kiriting.");
  const key=inputKey();
- if(acceptedKey!==key){
+ if(key&&acceptedKey!==key){
  b.textContent="Tekshirilmoqda...";
- const all=await read("customers","id,full_name,phone,archived");
+ const found=await rpc("find_customers_by_phone",{p_phone:key});
  if(!form.isConnected||key!==inputKey())return;
- const matches=findDuplicateCustomers(all,f.get("name"),f.get("phone"));
- if(matches.length){warning.hidden=false;warning.className="duplicateWarning";warning.replaceChildren(node("b","⚠ O‘xshash mijoz bazada mavjud"),node("p","Takroriy hisob ochmaslik uchun mavjud mijozni tekshiring."));
- for(const m of matches.slice(0,20)){const line=node("div","","duplicateMatch");line.append(node("b",m.c.full_name),node("small",(m.c.phone||"Telefon yo‘q")+" · "+(m.c.archived?"Arxivda":"Faol")+" · "+(m.samePhone?"Telefon mos": "Ism mos")));const open=button("Mijozni ochish",async()=>{try{await openDuplicateCustomer(m.c.id);}catch(err){el("modalMessage").textContent=err.message;}},"secondary small");line.append(open);warning.append(line);}
- if(matches.length>20)warning.append(node("p","Yana "+(matches.length-20)+" ta mos mijoz bor. Mijozlar qidiruvidan tekshiring.","muted"));
+ const matches=(found||[]).map(c=>({c}));
+ if(matches.length){warning.hidden=false;warning.className="duplicateWarning";warning.replaceChildren(node("b","⚠ Bu telefon raqami bazada mavjud"),node("p","Takroriy hisob ochmaslik uchun mavjud mijozni tekshiring."));
+ for(const m of matches.slice(0,20)){const line=node("div","","duplicateMatch");line.append(node("b",m.c.full_name),node("small",(m.c.phone||"Telefon yo‘q")+" · "+(m.c.archived?"Arxivda":"Faol")+" · "+"Telefon mos"));const open=button("Mijozni ochish",async()=>{try{await openDuplicateCustomer(m.c.id);}catch(err){el("modalMessage").textContent=err.message;}},"secondary small");line.append(open);warning.append(line);}
+ if(matches.length>20)warning.append(node("p","Yana mos mijozlar bor. Mijozlar qidiruvidan tekshiring.","muted"));
  const proceed=button("Boshqa mijoz — yangi yaratish",()=>{if(key!==inputKey())return;acceptedKey=key;form.requestSubmit();},"full secondary");warning.append(proceed);return;}
  }
  const newId=await rpc("add_customer",{
