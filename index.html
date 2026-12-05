@@ -181,7 +181,7 @@ const db=supabase.createClient(
 "sb_publishable_DfgQZv2a5IyqLAgmfwiN2w_PSbZc3og"
 );
 const el=id=>document.getElementById(id);
-let customers=[],branches=[],archivedCustomers=[];
+let customers=[],branches=[],archivedCustomers=[],personalAccount=null;
 let archiveMode=false,archiveTotal=null,archivePage=0,loadVersion=0;
 const ARCHIVE_PAGE_SIZE=50;
 const CUSTOMER_COLUMNS="customer_id,full_name,phone,archived,total_debt,total_paid,balance";
@@ -365,7 +365,7 @@ async function load(){
   :db.from("customers").select("id",{count:"exact",head:true}).eq("archived",true).then(({count,error})=>{if(error)throw error;if(count===null)throw Error("Arxiv sonini aniqlab bo‘lmadi.");return {rows:[],count};});
  const [c,b,archive]=await Promise.all([
  read("customer_balances",CUSTOMER_COLUMNS,false),
- read("branches","id,name,active"),
+ read("branches","id,name,active,account_owner"),
  archiveRequest
  ]);
  if(version!==loadVersion||wantArchive!==archiveMode)return false;
@@ -373,7 +373,8 @@ async function load(){
  archivedCustomers=archive.rows;
  archiveTotal=archive.count;
  el("archiveList").textContent=archiveMode?"Faol mijozlar":`Arxiv (${archiveTotal})`;
- branches=b.filter(x=>x.active);
+ personalAccount=b.find(x=>x.active&&x.account_owner===profile?.id)||null;
+ branches=b.filter(x=>x.active&&!x.account_owner);
  for(const [id,key] of [
  ["balance","balance"],
  ["debt","total_debt"],
@@ -442,11 +443,11 @@ async function showBranches(){
  if(!admin())return;
  const box=modal("Do‘konlar"),root=node("div","Yuklanmoqda...");box.append(root);
  try{
- const [list,ps]=await Promise.all([read("branches","id,name,active"),read("profiles","id,branch_id,active")]);if(!root.isConnected)return;
- branches=list.filter(b=>b.active);root.replaceChildren();
+ const [list,ps]=await Promise.all([read("branches","id,name,active,account_owner"),read("profiles","id,branch_id,active")]);if(!root.isConnected)return;
+ branches=list.filter(b=>b.active&&!b.account_owner);root.replaceChildren();
  if(canManageBranches())root.append(button("+ Yangi do‘kon",newBranch,"green full"),node("p","Faolsizlantirilgan do‘konning oldingi hisobotlari saqlanadi. Avval faol xodimlarni boshqa do‘konga o‘tkazing.","muted"));
  for(const active of [true,false]){
- const group=list.filter(b=>b.active===active).sort((a,b)=>a.name.localeCompare(b.name));if(!group.length)continue;
+ const group=list.filter(b=>b.active===active&&!b.account_owner).sort((a,b)=>a.name.localeCompare(b.name));if(!group.length)continue;
  root.append(node("h3",active?"Faol do‘konlar":"Faol bo‘lmagan do‘konlar"));
  for(const b of group){const row=node("div","","customer");const count=ps.filter(p=>p.active&&p.branch_id===b.id).length;
  row.append(node("b",b.name),node("p",(active?"Faol":"Faol emas")+" · Faol xodimlar: "+count,"muted"));
@@ -581,7 +582,7 @@ function transaction(c,type){
  form.elements.operation_date.value=reportDate();
  const select=form.elements.branch;
  if(admin()){
- select.append(new Option("Do'konni tanlang",""));
+ select.append(personalAccount?new Option(personalAccount.name,personalAccount.id):new Option("Do'konni tanlang",""));
  for(const b of branches)select.append(new Option(b.name,b.id));
  }else{select.append(new Option(profile.branchName,profile.branch_id));select.disabled=true;}
 
@@ -1012,7 +1013,7 @@ async function newExpense(categoryId=null,branchId=""){
  const f=document.createElement("form");f.innerHTML='<label>Operatsiya sanasi</label><input name="operation_date" type="date" required><label>Do‘kon</label><select name="branch" required></select><div><label class="exblock" style="display:block;background:#ce3971">Kategoriya<select name="category" required></select></label></div><div class="exchips" aria-label="Podkategoriyalar"></div><label class="examountlabel" for="exAmount">Xarajat</label><input id="exAmount" class="examount" name="amount" inputmode="decimal" maxlength="19" type="text" autocomplete="off" placeholder="0" required><div class="exstatus" aria-live="polite"></div><textarea name="comment" maxlength="4000" placeholder="Izoh..."></textarea><div class="exkeys"></div><fieldset class="payment-choice"><legend>To‘lov usuli</legend><div class="grid"><label class="cash-choice"><input type="radio" name="method" value="cash" required><span>Naqd</span></label><label class="click-choice"><input type="radio" name="method" value="click" required><span>CLICK</span></label></div></fieldset><button type="submit" class="exsave">✓ Saqlash</button>';
  const e=f.elements,save=f.querySelector(".exsave"),chips=f.querySelector(".exchips"),status=f.querySelector(".exstatus");
  e.operation_date.value=reportDate();
- if(admin()){e.branch.append(new Option("Tanlang",""));for(const b of branches)e.branch.append(new Option(b.name,b.id));if(branchId)e.branch.value=branchId;}else{e.branch.append(new Option(profile.branchName,profile.branch_id));e.branch.disabled=true;}
+ if(admin()){e.branch.append(personalAccount?new Option(personalAccount.name,personalAccount.id):new Option("Tanlang",""));for(const b of branches)e.branch.append(new Option(b.name,b.id));if(branchId&&(branches.some(b=>b.id===branchId)||personalAccount?.id===branchId))e.branch.value=branchId;}else{e.branch.append(new Option(profile.branchName,profile.branch_id));e.branch.disabled=true;}
  e.category.append(new Option("Tanlang",""));for(const c of cats.filter(x=>x.active))e.category.append(new Option(c.name,c.id));if(categoryId)e.category.value=categoryId;
  let chosen="",subRequired=false;
  function sync(){const options=subs.filter(x=>x.active&&x.category_id===e.category.value);chosen="";subRequired=options.length>0;chips.replaceChildren();chips.hidden=!subRequired;for(const s of options){const k=button(s.name,()=>{chosen=s.id;for(const b of chips.children)b.setAttribute("aria-pressed",String(b===k));});k.setAttribute("aria-pressed","false");chips.append(k);}}
