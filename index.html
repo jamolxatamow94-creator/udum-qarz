@@ -490,7 +490,10 @@ el("newCustomer").onclick=()=>{
  p_phone:f.get("phone").trim()||null,
  p_note:f.get("note").trim()||null
  });
- transaction({customer_id:newId,full_name:f.get("name").trim()},"debt");
+ const created={customer_id:newId,full_name:f.get("name").trim(),phone:f.get("phone").trim()||null,archived:false,balance:0,total_debt:0,total_paid:0};
+ customers=[...customers.filter(x=>x.customer_id!==newId),created];
+ renderCustomers();
+ await showCustomer(newId);
  await load();
  }catch(e){el("modalMessage").textContent=e.message}
  finally{b.disabled=false}
