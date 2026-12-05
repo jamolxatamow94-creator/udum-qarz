@@ -365,8 +365,7 @@ async function checkUser(user){
  el("logout").hidden=false;
  el("homeTab").hidden=!admin();
  switchPanel(admin()?"home":"debt",false);
- await load();
- if(admin())await loadHome();
+ if(admin())await loadHome();else await load();
 }
 el("loginForm").onsubmit=async e=>{
  e.preventDefault();
@@ -850,15 +849,15 @@ async function showReports(){
  const f=root.querySelector('form'), e=f.elements, run=f.querySelector('button'), result=node('div','');root.append(result);
  const preset=()=>{const t=reportDate();let s=t,z=t;switch(e.period.value){case 'yesterday':s=z=shiftDay(t,-1);break;case 'week':s=shiftDay(t,-((new Date(t+'T00:00:00Z').getUTCDay()+6)%7));break;case 'month':s=t.slice(0,7)+'-01';break;case 'custom':return;}e.start.value=s;e.end.value=z;};preset();e.period.onchange=preset;e.start.onchange=e.end.onchange=()=>e.period.value='custom';
  try{
- const [bs,ps,cs]=await Promise.all([read('branches','id,name'),read('profiles','id,full_name,role'),read('customers','id,full_name')]);if(!root.isConnected)return;
- const bm=new Map(bs.map(x=>[x.id,x.name])),pm=new Map(ps.map(x=>[x.id,x.full_name])),cm=new Map(cs.map(x=>[x.id,x.full_name]));
+ const [bs,ps]=await Promise.all([read('branches','id,name'),read('profiles','id,full_name,role')]);if(!root.isConnected)return;
+ const bm=new Map(bs.map(x=>[x.id,x.name])),pm=new Map(ps.map(x=>[x.id,x.full_name]));
  bs.forEach(x=>e.branch.append(new Option(x.name,x.id)));ps.forEach(x=>e.employee.append(new Option(x.full_name,x.id)));run.disabled=false;
  e.payment_filter.onchange=()=>{e.type.disabled=!!e.payment_filter.value;if(e.payment_filter.value)e.type.value='payment';else e.type.value='';result.replaceChildren();if(!run.disabled)f.requestSubmit();};
  f.onsubmit=async ev=>{ev.preventDefault();run.disabled=true;result.textContent='Yuklanmoqda...';const start=e.start.value,end=e.end.value,branch=e.branch.value,employee=e.employee.value,type=e.type.value,method=e.payment_filter.value,methodName=reportPaymentName(method);
- try{if(start>end)throw Error('Sanalar noto‘g‘ri.');const rows=[];for(let i=0;;i+=500){let q=db.from('transactions').select('id,customer_id,branch_id,employee_id,type,amount,operation_date,created_at,cancelled,cancel_reason,payment_method,note').gte('operation_date',start).lte('operation_date',end).order('operation_date').order('created_at').order('id').range(i,i+499);if(branch)q=q.eq('branch_id',branch);if(employee)q=q.eq('employee_id',employee);if(method){q=q.eq('type','payment');q=method==='unknown'?q.is('payment_method',null):q.eq('payment_method',method);}else if(type)q=q.eq('type',type);const {data,error}=await q;if(error)throw error;rows.push(...data);if(data.length<500)break;}
+ try{if(start>end)throw Error('Sanalar noto‘g‘ri.');const rows=[];for(let i=0;;i+=500){let q=db.from('transactions').select('id,customer_id,branch_id,employee_id,type,amount,operation_date,created_at,cancelled,cancel_reason,payment_method,note,customers(full_name)').gte('operation_date',start).lte('operation_date',end).order('operation_date').order('created_at').order('id').range(i,i+499);if(branch)q=q.eq('branch_id',branch);if(employee)q=q.eq('employee_id',employee);if(method){q=q.eq('type','payment');q=method==='unknown'?q.is('payment_method',null):q.eq('payment_method',method);}else if(type)q=q.eq('type',type);const {data,error}=await q;if(error)throw error;rows.push(...data);if(data.length<500)break;}
  if(!root.isConnected||e.payment_filter.value!==method){if(root.isConnected)result.replaceChildren();return;}let debt=0,paid=0,cancelled=0,active=0;const groups=new Map();for(const t of rows){const g=groups.get(t.branch_id)||[bm.get(t.branch_id)||"Eski baza",0,0,0,0];groups.set(t.branch_id,g);if(t.cancelled){cancelled++;g[4]++;continue;}active++;g[3]++;if(t.type==='debt'){debt+=Number(t.amount);g[1]+=Number(t.amount);}if(t.type==='payment'){paid+=Number(t.amount);g[2]+=Number(t.amount);}}
  result.replaceChildren(node('p',`${start} — ${end} | ${methodName} | Toshkent vaqti`,'muted'));const grid=node('div','','grid');for(const [k,v] of [['Jami qarz',money(debt)],['Jami to‘lov',money(paid)],...paymentTotals(rows).map(([k,v])=>[k,money(v)]),['Sof qarz o‘zgarishi',money(debt-paid)],['Faol operatsiyalar',active],['Bekor qilingan',cancelled]]){const s=node('div','','stat');s.append(node('small',k),node('strong',String(v)));grid.append(s);}result.append(grid);
- const summary=[['Do‘kon','Qarz','To‘lov','Faol','Bekor qilingan','Naqd','CLICK','Belgilanmagan'],...[...groups].map(([id,g])=>[...g,...paymentTotals(rows.filter(t=>t.branch_id===id)).map(x=>x[1])])];const details=[['Operatsiya sanasi','Mijoz','Do‘kon','Xodim / admin','Tur','Summa','To‘lov usuli','Holat','Bekor qilish sababi','Izoh'],...rows.map(t=>[operationDateLabel(t),cm.get(t.customer_id)||t.customer_id,bm.get(t.branch_id)||"Eski baza",pm.get(t.employee_id)||"Belgilanmagan",t.type==='debt'?'Qarz':t.type==='payment'?'To‘lov':'Izoh',Number(t.amount),paymentLabel(t),t.cancelled?'Bekor qilingan':'Faol',t.cancel_reason||'',t.note||''])];
+ const summary=[['Do‘kon','Qarz','To‘lov','Faol','Bekor qilingan','Naqd','CLICK','Belgilanmagan'],...[...groups].map(([id,g])=>[...g,...paymentTotals(rows.filter(t=>t.branch_id===id)).map(x=>x[1])])];const details=[['Operatsiya sanasi','Mijoz','Do‘kon','Xodim / admin','Tur','Summa','To‘lov usuli','Holat','Bekor qilish sababi','Izoh'],...rows.map(t=>[operationDateLabel(t),t.customers?.full_name||t.customer_id,bm.get(t.branch_id)||"Eski baza",pm.get(t.employee_id)||"Belgilanmagan",t.type==='debt'?'Qarz':t.type==='payment'?'To‘lov':'Izoh',Number(t.amount),paymentLabel(t),t.cancelled?'Bekor qilingan':'Faol',t.cancel_reason||'',t.note||''])];
  function table(a){const wrap=node('div','','reportScroll'),tab=node('table','','reportTable');a.forEach((r,i)=>{const tr=node('tr','');r.forEach(v=>tr.append(node(i?'td':'th',String(v??''))));tab.append(tr);});wrap.append(tab);return wrap;}
  result.append(node('h3','Do‘konlar kesimida'),table(thousandTable(summary,[1,2,5,6,7])),node('h3','Operatsiyalar'),table(thousandTable(details.slice(0,101),[5])));if(rows.length>100)result.append(node('p','Ekranda 100 ta; Excel va PDFda barcha operatsiyalar.','muted'));
  result.append(button('Excel (.xlsx) yuklab olish',async(event)=>{const exportButton=event.currentTarget;if(exportButton.disabled)return;const previousLabel=exportButton.textContent;exportButton.disabled=true;exportButton.textContent="Excel tayyorlanmoqda...";try{await ensureExcel();if(!window.XLSX)throw Error('Excel kutubxonasi yuklanmadi. Internetni tekshiring.');const w=XLSX.utils.book_new();const sheets=[['Jami',[['Davr',start,end],['Do‘kon',bm.get(branch)||'Barchasi'],['Xodim / admin',pm.get(employee)||'Barchasi'],['Tur',type||'Barchasi'],['To‘lov usuli',methodName],['Qarz',debt],['To‘lov',paid],...paymentTotals(rows),['Sof o‘zgarish',debt-paid],['Faol',active],['Bekor qilingan',cancelled]]],['Dokonlar',thousandTable(summary,[1,2,5,6,7])],['Operatsiyalar',thousandTable(details,[5])]];for(const [name,a] of sheets){const sh=XLSX.utils.aoa_to_sheet(name==='Jami'?thousandSummary(a):a);sh['!cols']=a[0].map((_,i)=>({wch:Math.min(45,Math.max(14,...a.slice(0,100).map(r=>String(r[i]??'').length+2)))}));XLSX.utils.book_append_sheet(w,sh,name);}XLSX.writeFile(w,`UDUM-hisobot-${start}-${end}.xlsx`);}catch(err){alert(err.message);}finally{exportButton.disabled=false;exportButton.textContent=previousLabel;}},'green full'));
@@ -1082,10 +1081,9 @@ async function loadExpenses(){
  const panel=el("expensePanel"),v=++expenseGeneration;panel.replaceChildren(node("p","Yuklanmoqda...","muted"));
  try{
  const [a,b]=exRange(exPeriod,exAnchor,exCustom);
- const [[cats],ps,bs]=await Promise.all([expenseCatalog(),read("profiles","id,full_name"),read("branches","id,name")]);
- if(v!==expenseGeneration)return false;
- if(!admin()||!bs.some(x=>x.id===exBranch))exBranch="";
- const scope=admin()?{branch_id:exBranch}:{employee_id:profile.id};const [rows,reserves]=await Promise.all([expenseRows(a,b,scope),reserveRows(a,b,scope)]);
+ if(!admin())exBranch="";
+ const scope=admin()?{branch_id:exBranch}:{employee_id:profile.id};
+ const [cats,ps,bs,rows,reserves]=await Promise.all([read("expense_categories","id,name,sort_order,active"),read("profiles","id,full_name"),read("branches","id,name"),expenseRows(a,b,scope),reserveRows(a,b,scope)]);cats.sort((a,b)=>a.sort_order-b.sort_order||a.name.localeCompare(b.name));
  if(v!==expenseGeneration||panel.hidden)return false;
  const pm=new Map(ps.map(x=>[x.id,x.full_name])),bm=new Map(bs.map(x=>[x.id,x.name]));
  const active=rows.filter(x=>!x.cancelled),total=expSum(active),cash=expSum(active.filter(x=>x.payment_method==="cash")),click=expSum(active.filter(x=>x.payment_method==="click"));
