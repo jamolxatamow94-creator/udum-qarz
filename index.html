@@ -554,6 +554,36 @@ el("newCustomer").onclick=()=>{
  finally{b.disabled=false;b.textContent="Saqlash";}
  };
 };
+
+// Customer-facing PDF, generated entirely in the browser.
+function customerPdfBlob(images){
+ const enc=new TextEncoder(),parts=[],offsets=[0];let len=0;
+ const put=x=>{const bytes=typeof x==="string"?enc.encode(x):x;parts.push(bytes);len+=bytes.length;};
+ const obj=(id,body)=>{offsets[id]=len;put(id+" 0 obj\n");put(body);put("\nendobj\n");};
+ put("%PDF-1.4\n");obj(1,"<< /Type /Catalog /Pages 2 0 R >>");obj(2,"<< /Type /Pages /Count "+images.length+" /Kids ["+images.map((_,i)=>(3+i*3)+" 0 R").join(" ")+"] >>");
+ images.forEach((im,i)=>{const p=3+i*3,j=p+1,k=p+2;obj(p,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 "+j+" 0 R >> >> /Contents "+k+" 0 R >>");offsets[j]=len;put(j+" 0 obj\n<< /Type /XObject /Subtype /Image /Width "+im.width+" /Height "+im.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+im.bytes.length+" >>\nstream\n");put(im.bytes);put("\nendstream\nendobj\n");const draw="q 595 0 0 842 0 0 cm /Im0 Do Q";obj(k,"<< /Length "+draw.length+" >>\nstream\n"+draw+"\nendstream");});
+ const xref=len;put("xref\n0 "+offsets.length+"\n0000000000 65535 f \n");for(let i=1;i<offsets.length;i++)put(String(offsets[i]).padStart(10,"0")+" 00000 n \n");put("trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");return new Blob(parts,{type:"application/pdf"});
+}
+async function createCustomerPdf(c,history){
+ const rows=history.filter(t=>!t.cancelled&&(t.type==="debt"||t.type==="payment")).reverse();
+ const sum=type=>rows.filter(t=>t.type===type).reduce((n,t)=>n+Number(t.amount),0),fmt=n=>Number(n||0).toLocaleString("ru-RU"),debt=sum("debt"),paid=sum("payment");
+ let logo=null;try{const im=new Image();im.src="./icons/udum-192.png";await im.decode();logo=im;}catch{}
+ const pages=[],perPage=23,count=Math.max(1,Math.ceil(rows.length/perPage));let balance=0;
+ for(let i=0;i<count;i++){
+ const canvas=document.createElement("canvas");canvas.width=1190;canvas.height=1684;const ctx=canvas.getContext("2d");ctx.scale(2,2);ctx.fillStyle="#fff";ctx.fillRect(0,0,595,842);
+ function txt(v,x,y,size=11,color="#183638",bold=false,max=520){ctx.font=(bold?"bold ":"")+size+"px Arial, sans-serif";ctx.fillStyle=color;let text=String(v??"");while(text.length&&ctx.measureText(text).width>max)text=text.slice(0,-1);if(text!==String(v??""))text=text.slice(0,-1)+"…";ctx.fillText(text,x,y);}
+ ctx.fillStyle="#087f8c";ctx.fillRect(0,0,595,96);if(logo)ctx.drawImage(logo,32,22,52,52);txt("UDUM QARZ",logo?98:32,43,24,"#fff",true);txt("Mijoz qarzdorligi hisoboti",logo?98:32,66,12,"#fff");txt("Hisobot: "+reportDate().split("-").reverse().join("."),32,118,10);txt(c.full_name,32,143,19,"#183638",true);txt("Telefon: "+(c.phone||"Belgilanmagan"),32,161,11);
+ const cards=[["Jami qarz",debt,"#b42318"],["Jami to‘langan",paid,"#198754"],["Qarz qoldig‘i",debt-paid,"#087f8c"]];cards.forEach((v,j)=>{const x=32+j*181;ctx.fillStyle="#eef6f6";ctx.fillRect(x,176,169,61);txt(v[0],x+9,194,10);txt(fmt(v[1])+" so‘m",x+9,219,14,v[2],true,151);});
+ txt("Operatsiyalar tarixi",32,262,14,"#183638",true);ctx.fillStyle="#087f8c";ctx.fillRect(32,273,531,23);for(const [v,x] of [["Sana",39],["Do‘kon",115],["Amal",269],["Summa",352],["Qoldiq",461]])txt(v,x,289,10,"#fff",true);
+ const slice=rows.slice(i*perPage,(i+1)*perPage);slice.forEach((t,j)=>{const y=296+j*21,a=Number(t.amount);balance+=t.type==="debt"?a:-a;if(j%2===0){ctx.fillStyle="#f2f7f7";ctx.fillRect(32,y,531,21);}txt(operationDateLabel(t),39,y+14,10);txt(t.branch_name||"Eski baza",115,y+14,10,"#183638",false,145);txt(t.type==="debt"?"Qarz":"To‘lov",269,y+14,10,t.type==="debt"?"#b42318":"#198754",true,78);txt(fmt(a),352,y+14,10,"#183638",false,104);txt(fmt(balance),461,y+14,10,"#183638",false,98);});
+ if(!rows.length)txt("Faol qarz yoki to‘lov operatsiyalari mavjud emas.",39,318,11);txt("Bekor qilingan operatsiyalar hisobga olinmagan. Summalar so‘mda.",32,799,9,"#687e80");txt("UDUM QARZ  •  "+(i+1)+" / "+count,32,819,10,"#087f8c",true);
+ const raw=atob(canvas.toDataURL("image/jpeg",0.88).split(",")[1]);pages.push({width:canvas.width,height:canvas.height,bytes:Uint8Array.from(raw,ch=>ch.charCodeAt(0))});
+ }return customerPdfBlob(pages);
+}
+function customerPdfActions(c,history){const box=node("div","","grid"),status=node("p","","muted");let file=null;const filename="UDUM-hisobot-"+String(c.full_name).replace(/[^\p{L}\p{N} _-]/gu,"").trim().slice(0,70)+"-"+reportDate()+".pdf";
+ const download=()=>{const url=URL.createObjectURL(file),a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
+ const save=button("PDF yuklab olish",()=>{if(file)download();},"secondary"),share=button("Telegram / Ulashish",async()=>{if(!file)return;try{if(navigator.canShare?.({files:[file]})&&navigator.share){await navigator.share({files:[file],title:"UDUM QARZ — Mijoz hisoboti"});}else{download();status.textContent="PDF yuklandi. Telegramda mijoz chatiga faylni biriktiring.";}}catch(e){if(e.name!=="AbortError"){download();status.textContent="PDFni Telegramga qo‘lda biriktiring.";}}},"green");save.disabled=share.disabled=true;box.append(save,share);const root=node("div","");root.append(box,status);status.textContent="PDF tayyorlanmoqda...";createCustomerPdf(c,history).then(blob=>{file=new File([blob],filename,{type:"application/pdf"});save.disabled=share.disabled=false;status.textContent="Mijozga yuborish uchun PDF tayyor.";}).catch(e=>{status.textContent="PDF tayyorlanmadi: "+e.message;});return root;}
+
 async function showCustomer(id){
  const c=[...customers,...archivedCustomers].find(x=>x.customer_id===id);
  if(!c)return;
@@ -584,7 +614,8 @@ async function showCustomer(id){
  try{for(let i=0;;i+=500){const {data:page,error}=await db.from("customer_history").select("*").eq("customer_id",id).order("operation_date",{ascending:false}).order("created_at",{ascending:false}).order("legacy_source_row",{ascending:true,nullsFirst:false}).order("transaction_id").range(i,i+499);if(error)throw error;data.push(...page);if(page.length<500)break;}}catch(error){history.textContent=error.message;return;}
  if(!history.isConnected)return;
  history.replaceChildren();
- if(!data.length)history.textContent="Operatsiyalar yo'q.";
+ history.append(customerPdfActions(c,data));
+ if(!data.length)history.append(node("p","Operatsiyalar yo'q."));
  for(const t of data){
  const r=node("div","","customer");
  r.append(node("b",t.type==="note"?"Izoh":(t.type==="debt"?"Qarz":"To'lov")+" — "+money(t.amount)),
