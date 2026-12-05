@@ -1065,6 +1065,7 @@ async function loadHome(){
  }catch(e){if(v===homeVersion)content.replaceChildren(node("p",e.message||String(e),"red"),button("Qayta urinish",loadHome,"secondary full"));return false;}
 }
 
+function exCalculate(a,op,b){if(op==='+')return a+b;if(op==='−')return a-b;if(op==='×')return a*b;if(op==='÷'){if(b===0)throw Error('Nolga bo‘lib bo‘lmaydi');return a/b;}return b;}
 async function newExpense(categoryId=null,branchId=""){
  const box=modal("Yangi xarajat"),root=node("div","Yuklanmoqda...","udentry");box.append(root);
  try{const [cats,subs]=await expenseCatalog();if(!root.isConnected)return;
