@@ -1123,8 +1123,9 @@ async function loadExpenses(){
  const [a,b]=exRange(exPeriod,exAnchor,exCustom);
  if(!admin())exBranch="";
  const scope=admin()?{branch_id:exBranch}:{employee_id:profile.id};
- const [cats,ps,bs,rows,reserves]=await Promise.all([read("expense_categories","id,name,sort_order,active"),read("profiles","id,full_name"),read("branches","id,name"),expenseRows(a,b,scope),reserveRows(a,b,scope)]);cats.sort((a,b)=>a.sort_order-b.sort_order||a.name.localeCompare(b.name));
+ const [cats,ps,bs,rows,reserves]=await Promise.all([read("expense_categories","id,name,sort_order,active"),read("profiles","id,full_name"),read("branches","id,name,active,account_owner"),expenseRows(a,b,scope),reserveRows(a,b,scope)]);cats.sort((a,b)=>a.sort_order-b.sort_order||a.name.localeCompare(b.name));
  if(v!==expenseGeneration||panel.hidden)return false;
+ if(admin()){personalAccount=bs.find(x=>x.active&&x.account_owner===profile?.id)||null;branches=bs.filter(x=>x.active&&!x.account_owner);}
  const pm=new Map(ps.map(x=>[x.id,x.full_name])),bm=new Map(bs.map(x=>[x.id,x.name]));
  const active=rows.filter(x=>!x.cancelled),total=expSum(active),cash=expSum(active.filter(x=>x.payment_method==="cash")),click=expSum(active.filter(x=>x.payment_method==="click"));
  const amounts=new Map();for(const x of active)amounts.set(x.category_id,(amounts.get(x.category_id)||0)+Number(x.amount));
