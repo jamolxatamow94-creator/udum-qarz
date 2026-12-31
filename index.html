@@ -1291,11 +1291,146 @@ async function manageExpenseCatalog(){
  for(const c of cats.filter(x=>x.active)){const d=node("div","","customer");d.append(node("b",c.name),button("+ Podkategoriya",()=>add(c.id),"small secondary"),button("Faolsizlantirish",()=>deactivate(c,false),"small secondary"));for(const sub of subs.filter(x=>x.active&&x.category_id===c.id)){const line=node("div","","line");line.append(node("span",sub.name),button("O‘chirish",()=>deactivate(sub,true),"small secondary"));d.append(line);}root.append(d);}
  }catch(e){root.textContent=e.message;}
 }
+
+/* Expense allocation is reporting-only: branch_id remains the source cash account. */
+const expenseAllocationGroups=[
+ ["guliston","Guliston Kurpacha.uz"],["korzinka","Bozor korzinka"],
+ ["market201","Bozor 201 dokon"],["toshkent","Toshkent Chilonzor UDUM"],
+ ["quilt","Qovuvchilar"],["sewing","Tikuvchilar"],["common","Umumiy xarajatlar"]
+];
+const expenseAllocationSubs=new Map([
+ ["a5750bee-852b-47b4-97bd-fb57e61d9cac","guliston"],
+ ["ca0313a8-130d-4c2c-ab3f-bba05c4bb0bb","guliston"],
+ ["1608609b-fc2e-4f40-a4f0-236fd904e4a6","guliston"],
+ ["93599ae0-ed54-4440-908c-2fe523cbcaca","guliston"],
+ ["737dbdb4-b049-4f44-87c7-33b12c38a9e6","guliston"],
+ ["37e23ade-538f-4991-85e0-109fde5b0d16","guliston"],
+ ["9e73ac47-69c7-4b1c-aa7e-12d86e2c56f3","korzinka"],
+ ["36b5083a-bf35-472e-8cbb-38d43e847545","korzinka"],
+ ["c987390b-2d33-42fc-8624-238b91f21ca3","korzinka"],
+ ["eff7fe2d-cbcd-4d65-a937-3ea66692f6c2","korzinka"],
+ ["45c5365b-6050-48a3-a87e-fd5b69e51e0e","market201"],
+ ["a2ac00c1-33f7-49b2-842e-5a32e89c6dcd","market201"],
+ ["a8023048-9aee-4437-9b12-ee32d46699e9","market201"],
+ ["3cd7afb6-8cab-4035-92fd-f97ea9f4d12e","market201"],
+ ["2803f4a2-cf95-470a-b083-7512303afa52","toshkent"],
+ ["d9de232e-bbd9-4363-98cf-28e2f55a57ae","toshkent"],
+ ["67c75637-3f05-473b-a43e-9ce3ef7ddd56","quilt"]
+]);
+function allocatedExpenseGroup(row){
+ const assigned=expenseAllocationSubs.get(row.subcategory_id);
+ if(assigned)return assigned;
+ if(row.category_id==="159d8a0f-41cb-4a25-9926-b049e0005e10")return "quilt";
+ if(row.category_id==="62142dc4-cfe6-46b7-a00e-5dd9f5a779ae")return "sewing";
+ return "common";
+}
+function allocatedExpenseData(rows,selected=""){
+ const labels=new Map(expenseAllocationGroups),keys=expenseAllocationGroups.map(g=>g[0]);
+ const visible=selected?expenseAllocationGroups.filter(g=>g[0]===selected):expenseAllocationGroups;
+ const summary=new Map(visible.map(([key,label])=>[key,[label,0,0,0,0,0]])),details=new Map();
+ const active=[],cancelled=[];
+ const total=[0,0,0,0,0];
+ function add(a,offset,x){
+  const amount=Number(x.amount);
+  a[offset+(x.payment_method==="cash"?0:x.payment_method==="click"?1:2)]+=amount;
+  a[offset+3]+=amount;a[offset+4]++;
+ }
+ for(const x of rows){
+  const key=allocatedExpenseGroup(x);if(selected&&key!==selected)continue;
+  if(x.cancelled){cancelled.push(x);continue;}
+  active.push(x);add(total,0,x);add(summary.get(key),1,x);
+  const k=JSON.stringify([key,x.category_id,x.subcategory_id,x.category_name,x.subcategory_name]);
+  if(!details.has(k))details.set(k,{key,row:[labels.get(key),x.category_name,x.subcategory_name||"",0,0,0,0,0]});
+  add(details.get(k).row,3,x);
+ }
+ const sorted=[...details.values()].sort((a,b)=>keys.indexOf(a.key)-keys.indexOf(b.key)||String(a.row[1]).localeCompare(String(b.row[1]))||String(a.row[2]).localeCompare(String(b.row[2])));
+ return {active,cancelled,total,summary:[...summary.values()],details:sorted.map(x=>x.row)};
+}
+async function expenseAllocationReport(){
+ if(!admin())return;
+ const who=profile.id,box=modal("Do‘konlar va bo‘limlar xarajatlari"),root=node("div","","");
+ el("modal").classList.add("reportWide");box.append(root);
+ root.append(button("← Oddiy xarajatlar hisobotiga qaytish",expenseReport,"secondary full"));
+ root.append(node("p","Xarajat qaysi bo‘limga tegishli ekani bo‘yicha hisoblanadi. Pul chiqqan hisob va zaxira pul o‘zgarmaydi.","muted"));
+ const form=document.createElement("form");
+ form.innerHTML='<label>Davr</label><select name="period"><option value="today">Bugun</option><option value="yesterday">Kecha</option><option value="week">Shu hafta</option><option value="month" selected>Shu oy</option><option value="lastmonth">O‘tgan oy</option><option value="year">Shu yil</option><option value="all">Barcha davr</option><option value="custom">Ixtiyoriy</option></select><div class="grid"><label>Boshlanish<input name="start" type="date" required></label><label>Tugash<input name="end" type="date" required></label></div><label>Do‘kon / bo‘lim</label><select name="group"><option value="">Barcha do‘kon va bo‘limlar</option></select><label>To‘lov usuli</label><select name="method"><option value="">Barchasi</option><option value="cash">Naqd</option><option value="click">CLICK</option></select><button type="submit" class="full">Hisobotni ko‘rish</button>';
+ const e=form.elements,btn=form.querySelector("button"),out=node("div","");
+ root.append(form,out);
+ const labels=new Map(expenseAllocationGroups);
+ for(const [key,label] of expenseAllocationGroups)e.group.append(new Option(label,key));
+ function preset(){
+  const t=reportDate(),p=e.period.value,all=p==="all";
+  e.start.parentElement.parentElement.hidden=all;e.start.required=e.end.required=!all;
+  if(all||p==="custom")return;
+  let a=t,b=t;
+  if(p==="yesterday")a=b=shiftDay(t,-1);
+  if(p==="week")a=shiftDay(t,-((new Date(t+"T00:00:00Z").getUTCDay()+6)%7));
+  if(p==="month")a=t.slice(0,7)+"-01";
+  if(p==="lastmonth"){b=shiftDay(t.slice(0,7)+"-01",-1);a=b.slice(0,7)+"-01";}
+  if(p==="year")a=t.slice(0,4)+"-01-01";
+  e.start.value=a;e.end.value=b;
+ }
+ let version=0;
+ function invalidate(){version++;out.replaceChildren();btn.disabled=false;}
+ e.period.onchange=preset;e.start.onchange=e.end.onchange=()=>e.period.value="custom";
+ form.onchange=invalidate;preset();
+ function table(data,cols){
+  const wrap=node("div","","reportScroll"),t=node("table","","reportTable");
+  for(const [i,line] of data.entries()){
+   const tr=node("tr","");
+   for(const [j,value] of line.entries())tr.append(node(i?"td":"th",i&&cols.includes(j)?money(value):String(value??"")));
+   if(i&&line[0]==="JAMI"){tr.style.fontWeight="700";tr.style.background="#edf2fb";}
+   t.append(tr);
+  }wrap.append(t);return wrap;
+ }
+ form.onsubmit=async ev=>{
+  ev.preventDefault();if(!admin()||profile.id!==who)return;
+  const v=++version;btn.disabled=true;out.textContent="Yuklanmoqda...";
+  try{
+   const all=e.period.value==="all",a=all?null:e.start.value,b=all?null:e.end.value,group=e.group.value,method=e.method.value;
+   if(!all&&(!a||!b||a>b))throw Error("Sanalarni tekshiring");
+   const [rows,ps,bs]=await Promise.all([expenseRows(a,b,{payment_method:method}),read("profiles","id,full_name"),read("branches","id,name")]);
+   if(v!==version||!root.isConnected||!el("modal").open||!admin()||profile.id!==who)return;
+   const data=allocatedExpenseData(rows,group),bm=new Map(bs.map(x=>[x.id,x.name])),pm=new Map(ps.map(x=>[x.id,x.full_name]));
+   const summary=[["Do‘kon / bo‘lim","Naqd","CLICK","Boshqa","Jami","Amallar"],...data.summary,["JAMI",...data.total]];
+   const detail=[["Do‘kon / bo‘lim","Kategoriya","Podkategoriya","Naqd","CLICK","Boshqa","Jami","Amallar"],...data.details];
+   const txHeaders=["Sana","Tegishli bo‘lim","Pul chiqqan hisob","Xodim","Kategoriya","Podkategoriya","Summa","To‘lov usuli","Izoh"];
+   const txRow=x=>[operationDateLabel(x),labels.get(allocatedExpenseGroup(x)),bm.get(x.branch_id)||"",pm.get(x.employee_id)||"",x.category_name,x.subcategory_name||"",Number(x.amount),expenseMethod(x.payment_method),x.comment||""];
+   const tx=[txHeaders,...data.active.map(txRow)],cancelled=cancelledReportRows(data.cancelled,txHeaders,txRow,6);
+   const info=[["Davr",all?"Barcha davr":a+" — "+b],["Do‘kon / bo‘lim",labels.get(group)||"Barchasi"],["To‘lov usuli",method?expenseMethod(method):"Barchasi"],["Jami xarajat",data.total[3]],["Naqd",data.total[0]],["CLICK",data.total[1]],["Boshqa",data.total[2]],["Faol operatsiyalar",data.total[4]]];
+   const print=node("div",""),grid=node("div","","grid");
+   print.append(node("h2","UDUM — Do‘konlar va bo‘limlar xarajatlari"),node("p",info.slice(0,3).map(x=>x.join(": ")).join(" | ")),node("p","Pul qiymatlari ming so‘mda. Bekor qilingan operatsiyalar jamiga kiritilmagan.","muted"));
+   for(const [label,n] of info.slice(3))grid.append(expenseStat(label,label==="Faol operatsiyalar"?n:money(n)));
+   print.append(grid,node("h3","Do‘kon va bo‘limlar kesimida"),table(summary,[1,2,3,4]),node("h3","Kategoriya va podkategoriya kesimida"),table(detail,[3,4,5,6]));
+   if(!data.active.length)print.append(node("p","Tanlangan davrda xarajat yo‘q.","muted"));
+   appendCancelledReport(print,cancelled);
+   out.replaceChildren(print);
+   out.append(button("Excel (.xlsx)",async event=>{
+    const b=event.currentTarget;if(b.disabled||!admin()||profile.id!==who)return;
+    b.disabled=true;const old=b.textContent;b.textContent="Excel tayyorlanmoqda...";
+    try{
+     await ensureExcel();if(!root.isConnected||!admin()||profile.id!==who)return;
+     const w=XLSX.utils.book_new();
+     for(const [name,arr] of [["Jami",thousandSummary(info)],["Do‘kon va bo‘limlar",thousandTable(summary,[1,2,3,4])],["Kategoriyalar",thousandTable(detail,[3,4,5,6])],["Operatsiyalar",thousandTable(tx,[6])]]){
+      const sheet=XLSX.utils.aoa_to_sheet(arr);XLSX.utils.book_append_sheet(w,sheet,name);
+     }
+     appendCancelledSheet(w,cancelled);XLSX.writeFile(w,"UDUM-dokon-va-bolim-xarajatlari.xlsx");
+    }catch(err){alert(err.message||String(err));}finally{b.disabled=false;b.textContent=old;}
+   },"green full"),button("PDF / Chop etish",()=>{
+    if(!admin()||profile.id!==who)return;const p=window.open("","_blank");if(!p)return alert("Yangi oynaga ruxsat bering");
+    const st=p.document.createElement("style");st.textContent="body{font:12px Arial}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:5px} .stat strong{display:block}@page{size:A4 landscape;margin:12mm}";
+    p.document.head.append(st);p.document.body.append(p.document.importNode(print,true));p.print();
+   },"full"));
+  }catch(err){if(v===version&&root.isConnected)out.textContent=err.message||String(err);}finally{if(v===version)btn.disabled=false;}
+ };
+ form.requestSubmit();
+}
+
 async function expenseReport(){
  const box=modal(admin()?"Xarajatlar hisoboti":"Mening xarajatlarim hisoboti");el("modal").classList.add("reportWide");const root=node("div","Yuklanmoqda...");box.append(root);
  try{const [[cats,subs],ps,bs]=await Promise.all([expenseCatalog(),read("profiles","id,full_name"),read("branches","id,name")]);if(!root.isConnected)return;
  const f=document.createElement("form");f.innerHTML='<label>Davr</label><select name="period"><option value="today">Bugun</option><option value="yesterday">Kecha</option><option value="week">Shu hafta</option><option value="month">Shu oy</option><option value="lastmonth">O‘tgan oy</option><option value="year">Shu yil</option><option value="all">Barcha davr</option><option value="custom">Ixtiyoriy</option></select><div class="grid"><label>Boshlanish<input name="start" type="date" required></label><label>Tugash<input name="end" type="date" required></label></div><label>Do‘kon</label><select name="branch"></select><label>Xodim</label><select name="employee"><option value="">Barchasi</option></select><label>Kategoriya</label><select name="category"><option value="">Barchasi</option></select><label>Podkategoriya</label><select name="subcategory"><option value="">Barchasi</option></select><label>To‘lov usuli</label><select name="method"><option value="">Umumiy (barchasi)</option><option value="cash">Naqd</option><option value="click">CLICK</option></select><button class="full">Hisobotni ko‘rish</button>';
- const e=f.elements,btn=f.querySelector("button"),out=node("div","");root.replaceChildren(f,out);
+ const e=f.elements,btn=f.querySelector("button"),out=node("div","");root.replaceChildren(f,out);if(admin())root.prepend(button("Do‘konlar va bo‘limlar kesimida",expenseAllocationReport,"secondary full"));
  const bm=new Map(bs.map(x=>[x.id,x.name])),pm=new Map(ps.map(x=>[x.id,x.full_name]));
  if(admin()){e.branch.append(new Option("Barcha do‘konlar",""));for(const b of bs)e.branch.append(new Option(b.name,b.id));}else{e.branch.append(new Option(profile.branchName,profile.branch_id));e.branch.disabled=true;}
  if(admin()){ps.forEach(x=>e.employee.append(new Option(x.full_name,x.id)));}else{e.employee.replaceChildren(new Option(profile.full_name,profile.id));e.employee.disabled=true;}cats.forEach(c=>e.category.append(new Option(c.name+(c.active?"":" (arxiv)"),c.id)));
